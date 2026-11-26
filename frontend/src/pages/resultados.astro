@@ -1,0 +1,319 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+---
+<AppLayout titulo="Resultados y reportes" activo="resultados">
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <span class="text-brand-500"><Icon name="trophy" class="w-10 h-10" /></span>
+      <div><h1 class="text-3xl font-extrabold text-navy-900 dark:text-white">Resultados y reportes</h1><p class="text-slate-500 dark:text-slate-400">Consulta resultados, tablas de posiciones y genera reportes del evento.</p></div>
+    </div>
+    <div class="no-print flex flex-wrap gap-2">
+      <button id="btn-pdf" class="btn-outline"><Icon name="file" class="w-4 h-4 text-rose-600" />Exportar PDF</button>
+      <button id="btn-excel" class="btn-outline"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar Excel</button>
+      <button id="btn-share" class="btn-primary"><Icon name="share" class="w-4 h-4" />Compartir reporte</button>
+    </div>
+  </div>
+
+  <section class="card no-print mb-6 grid gap-4 p-4 lg:grid-cols-[2fr_1fr_1fr]">
+    <div class="flex items-center gap-3"><label for="sel-evento" class="font-bold whitespace-nowrap">Evento</label><select id="sel-evento" class="input"></select></div>
+    <div class="flex items-center gap-3"><label for="sel-fase" class="font-bold">Fase</label><select id="sel-fase" class="input"><option value="">Todas (General)</option></select></div>
+    <div class="flex items-center gap-3"><label for="sel-estado" class="font-bold">Partidos</label><select id="sel-estado" class="input"><option value="">Todos</option><option value="1">Jugados</option><option value="0">Pendientes</option></select></div>
+  </section>
+
+  <p class="mb-4 hidden text-lg font-bold print:block" id="titulo-print"></p>
+  <div id="stats" class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"></div>
+
+  <div class="mb-6 grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+    <section class="card p-5">
+      <div class="mb-3 flex items-center justify-between gap-2">
+        <h2 class="card-title"><span class="text-brand-500"><Icon name="chart" class="w-5 h-5" /></span>Tabla de posiciones <span class="text-sm font-medium text-slate-500">(en vivo)</span></h2>
+        <span id="fase-badge" class="badge bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">Fase: Grupo único</span>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="tabla text-center">
+          <thead><tr><th>#</th><th class="!text-left">Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead>
+          <tbody id="tabla"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <div class="space-y-6">
+      <section class="card solo-admin no-print p-5">
+        <h2 class="card-title mb-4"><span class="text-brand-500"><Icon name="ball" class="w-5 h-5" /></span>Registrar resultado</h2>
+        <form id="form-resultado">
+          <label for="sel-partido" class="label">Seleccionar partido</label>
+          <select id="sel-partido" name="partido" class="input"></select>
+          <p class="field-error" data-error="partido"></p>
+          <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
+            <div class="text-center"><p id="rl-local" class="mb-2 truncate text-sm font-bold">Local</p><input name="goles_local" class="input text-center !text-2xl font-extrabold" data-filtro="digitos" inputmode="numeric" maxlength="2" placeholder="0" aria-label="Goles local" /></div>
+            <span class="mt-6 text-2xl font-bold text-slate-400">–</span>
+            <div class="text-center"><p id="rl-visit" class="mb-2 truncate text-sm font-bold">Visitante</p><input name="goles_visitante" class="input text-center !text-2xl font-extrabold" data-filtro="digitos" inputmode="numeric" maxlength="2" placeholder="0" aria-label="Goles visitante" /></div>
+          </div>
+          <p class="field-error text-center" data-error="goles_local"></p><p class="field-error text-center" data-error="goles_visitante"></p>
+          <button id="btn-guardar-res" class="btn-primary mt-2 w-full !py-3"><Icon name="check" class="w-5 h-5" />Guardar resultado</button>
+        </form>
+      </section>
+
+      <section class="card solo-admin no-print p-5">
+        <h2 class="card-title mb-4"><span class="text-brand-500"><Icon name="calendarPlus" class="w-5 h-5" /></span>Programar partido</h2>
+        <form id="form-partido" class="grid grid-cols-2 gap-x-3 gap-y-1">
+          <div><label class="label req" for="pp-local">Local</label><select id="pp-local" name="local_id" class="input"></select><p class="field-error" data-error="local_id"></p></div>
+          <div><label class="label req" for="pp-visit">Visitante</label><select id="pp-visit" name="visitante_id" class="input"></select><p class="field-error" data-error="visitante_id"></p></div>
+          <div><label class="label req" for="pp-jornada">Jornada</label><input id="pp-jornada" name="jornada" class="input" data-filtro="digitos" inputmode="numeric" maxlength="2" value="1" /><p class="field-error" data-error="jornada"></p></div>
+          <div><label class="label req" for="pp-fecha">Fecha</label><input id="pp-fecha" name="fecha" type="date" class="input" /><p class="field-error" data-error="fecha"></p></div>
+          <div><label class="label req" for="pp-hora">Hora</label><input id="pp-hora" name="hora" type="time" class="input" /><p class="field-error" data-error="hora"></p></div>
+          <div><label class="label" for="pp-lugar">Lugar</label><input id="pp-lugar" name="lugar" class="input" maxlength="150" /></div>
+          <button id="btn-programar" class="btn-navy col-span-2 mt-1"><Icon name="plus" class="w-4 h-4" />Agregar al fixture</button>
+        </form>
+      </section>
+
+      <section class="card solo-usuario p-5">
+        <h2 class="card-title mb-3"><span class="text-brand-500"><Icon name="clock" class="w-5 h-5" /></span>Próximos partidos</h2>
+        <ul id="prox-partidos" class="space-y-2 text-sm"></ul>
+      </section>
+    </div>
+  </div>
+
+  <section class="card mb-6 p-5">
+    <h2 class="card-title mb-3"><span class="text-brand-500"><Icon name="list" class="w-5 h-5" /></span>Fixture y resultados</h2>
+    <div class="overflow-x-auto"><table class="tabla"><thead><tr><th>Jornada</th><th>Fecha</th><th class="text-right">Local</th><th class="text-center">Marcador</th><th>Visitante</th><th>Estado</th><th class="solo-admin no-print text-right">Acciones</th></tr></thead><tbody id="partidos"></tbody></table></div>
+  </section>
+
+  <div class="grid gap-6 xl:grid-cols-2">
+    <section class="card p-5">
+      <h2 class="card-title mb-4"><span class="text-brand-500"><Icon name="users" class="w-5 h-5" /></span>Inscripciones por categoría</h2>
+      <div id="donut" class="flex flex-wrap items-center gap-8"></div>
+    </section>
+    <section class="card p-5">
+      <h2 class="card-title mb-4"><span class="text-brand-500"><Icon name="chartLine" class="w-5 h-5" /></span>Goles por jornada</h2>
+      <div id="linea"></div>
+    </section>
+  </div>
+</AppLayout>
+
+<script>
+  import { api, sesion, ApiError } from '../lib/api';
+  import { icon } from '../lib/icons';
+  import { TIPOS } from '../lib/config';
+  import { $, esc, toast, confirmar, conCarga, qs, fecha, hora, avatar, vacio, descargarCSV, hoyISO, badge } from '../lib/ui';
+  import { Validador, R } from '../lib/validacion';
+  import { llenarEventos } from '../lib/selector';
+  import type { Evento } from '../lib/eventos';
+
+  const admin = sesion.esAdmin();
+  const sel = $<HTMLSelectElement>('#sel-evento');
+  let eventos: Evento[] = [];
+  let datos: { tabla: any[]; total: number; jugados: number; golesPorJornada: { jornada: number; goles: number }[] } = { tabla: [], total: 0, jugados: 0, golesPorJornada: [] };
+  let partidos: any[] = [];
+  let equipos: any[] = [];
+
+  async function cargar() {
+    const id = sel.value;
+    if (!id) return;
+    const ev = eventos.find((e) => String(e.id) === id)!;
+    const [t, ps, eqs, res, insc] = await Promise.all([
+      api(`/partidos/tabla?evento_id=${id}`), api<any[]>(`/partidos?evento_id=${id}`), api<any[]>(`/equipos?evento_id=${id}`),
+      api(`/participantes/resumen?evento_id=${id}`), api<{ tipo: string; total: number }[]>('/stats/inscripciones'),
+    ]);
+    datos = t; partidos = ps; equipos = eqs;
+    $('#titulo-print').textContent = `Reporte: ${ev.nombre} – generado el ${fecha(hoyISO())}`;
+
+    // fases (jornadas)
+    const fase = $<HTMLSelectElement>('#sel-fase');
+    const previa = fase.value;
+    const jornadas = [...new Set(ps.map((p) => p.jornada))].sort((a, b) => a - b);
+    fase.innerHTML = '<option value="">Todas (General)</option>' + jornadas.map((j) => `<option value="${j}">Jornada ${j}</option>`).join('');
+    if (jornadas.includes(Number(previa))) fase.value = previa;
+
+    // indicadores
+    const pct = t.total ? Math.round((t.jugados / t.total) * 100) : 0;
+    const asis = res.confirmados ? Math.round((res.asistentes / res.confirmados) * 100) : 0;
+    const finalizados = eventos.filter((e) => e.estado === 'finalizado').length;
+    const ring = (p: number, c: string) => `<svg viewBox="0 0 36 36" class="h-16 w-16 -rotate-90"><circle cx="18" cy="18" r="15" fill="none" stroke-width="4" class="stroke-slate-100 dark:stroke-white/10"/><circle cx="18" cy="18" r="15" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(p / 100) * 94.2} 94.2"/></svg>`;
+    $('#stats').innerHTML = `
+      <div class="card flex items-center gap-4 p-5"><span class="flex h-14 w-14 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-500/15">${icon('ball', 'w-7 h-7')}</span><div class="flex-1"><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Partidos jugados</p><p class="text-3xl font-extrabold">${t.jugados} / ${t.total}</p><div class="mt-1 flex items-center gap-2"><div class="h-2 flex-1 rounded-full bg-slate-100 dark:bg-white/10"><div class="h-2 rounded-full bg-blue-600" style="width:${pct}%"></div></div><span class="text-xs font-bold text-blue-600">${pct}%</span></div></div></div>
+      <div class="card flex items-center gap-4 p-5"><span class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-100 text-brand-600 dark:bg-brand-500/15">${icon('users', 'w-7 h-7')}</span><div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Participantes</p><p class="text-3xl font-extrabold">${res.inscritos - res.rechazados}</p><p class="text-sm text-slate-500">(${res.equipos} equipos)</p></div></div>
+      <div class="card flex items-center gap-4 p-5"><span class="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15">${icon('checkCircle', 'w-7 h-7')}</span><div class="flex-1"><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Asistencia</p><p class="text-3xl font-extrabold whitespace-nowrap">${asis}%</p><p class="text-sm text-slate-500">${res.asistentes} de ${res.confirmados}</p></div>${ring(asis, '#22c55e')}</div>
+      <div class="card flex items-center gap-4 p-5"><span class="flex h-14 w-14 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-500/15">${icon('calendar', 'w-7 h-7')}</span><div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Eventos completados</p><p class="text-3xl font-extrabold">${finalizados} / ${eventos.length}</p></div></div>`;
+
+    // tabla de posiciones
+    $('#tabla').innerHTML = t.tabla.length ? t.tabla.map((r: any, i: number) => `<tr class="${i === 0 && r.pj ? 'bg-emerald-50 dark:bg-emerald-500/10' : ''}">
+        <td class="font-bold">${i + 1}${i === 0 && r.pj ? ' 🏆' : ''}</td>
+        <td class="!text-left"><span class="flex items-center gap-2 font-bold whitespace-nowrap">${avatar(r.equipo, 'w-7 h-7 text-[10px]')}${esc(r.equipo)}</span></td>
+        <td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td><td>${r.gf}</td><td>${r.gc}</td><td class="${r.dg > 0 ? 'text-emerald-600' : r.dg < 0 ? 'text-rose-600' : ''}">${r.dg > 0 ? '+' : ''}${r.dg}</td>
+        <td><span class="inline-block min-w-9 rounded-lg bg-brand-500 px-2 py-1 font-extrabold text-white">${r.pts}</span></td></tr>`).join('')
+      : `<tr><td colspan="10">${vacio('Este evento no tiene equipos registrados', 'team')}</td></tr>`;
+
+    // selects de admin
+    $('#sel-partido').innerHTML = ps.length ? ps.map((p) => `<option value="${p.id}">Jornada ${p.jornada}: ${esc(p.local)} vs ${esc(p.visitante)}${p.jugado ? ` (${p.goles_local}-${p.goles_visitante})` : ''}</option>`).join('') : '<option value="">No hay partidos programados</option>';
+    const pend = ps.find((p) => !p.jugado);
+    if (pend) $<HTMLSelectElement>('#sel-partido').value = String(pend.id);
+    sincronizarMarcador();
+    const opts = '<option value="">Selecciona</option>' + eqs.map((q) => `<option value="${q.id}">${esc(q.nombre)}</option>`).join('');
+    $('#pp-local').innerHTML = opts; $('#pp-visit').innerHTML = opts;
+    $<HTMLInputElement>('#pp-lugar').value = ev.lugar;
+    $<HTMLInputElement>('#pp-jornada').value = String(Math.max(1, ...ps.map((p) => p.jornada)));
+    $<HTMLInputElement>('#pp-hora').value = ev.hora_inicio.slice(0, 5);
+    $<HTMLInputElement>('#pp-fecha').min = ev.fecha_inicio;
+    $<HTMLInputElement>('#pp-fecha').max = ev.fecha_fin;
+
+    $('#prox-partidos').innerHTML = ps.filter((p) => !p.jugado).slice(0, 4).map((p) => `<li class="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><b>${esc(p.local)}</b> vs <b>${esc(p.visitante)}</b><p class="text-xs text-slate-500">${esc(fecha(p.fecha, true))} · ${hora(p.hora)}</p></li>`).join('') || '<li class="text-slate-500">Sin partidos pendientes</li>';
+
+    pintarPartidos();
+    pintarDonut(insc);
+    pintarLinea(t.golesPorJornada);
+  }
+
+  function pintarPartidos() {
+    const f = $<HTMLSelectElement>('#sel-fase').value, est = $<HTMLSelectElement>('#sel-estado').value;
+    const l = partidos.filter((p) => (!f || String(p.jornada) === f) && (est === '' || String(p.jugado) === est));
+    $('#fase-badge').textContent = f ? `Fase: Jornada ${f}` : 'Fase: Grupo único';
+    $('#partidos').innerHTML = l.length ? l.map((p) => `<tr>
+      <td>J${p.jornada}</td><td class="whitespace-nowrap">${esc(fecha(p.fecha))} · ${hora(p.hora)}</td>
+      <td class="text-right font-bold">${esc(p.local)}</td>
+      <td class="text-center"><span class="inline-block rounded-lg bg-slate-100 px-3 py-1 font-extrabold dark:bg-white/10">${p.jugado ? `${p.goles_local} - ${p.goles_visitante}` : 'vs'}</span></td>
+      <td class="font-bold">${esc(p.visitante)}</td>
+      <td>${p.jugado ? badge('Jugado', 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', 'check') : badge('Programado', 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', 'clock')}</td>
+      <td class="solo-admin no-print text-right whitespace-nowrap">
+        <button class="btn-ghost !p-2" data-cargar="${p.id}" title="Registrar resultado" aria-label="Registrar resultado">${icon('edit', 'w-4 h-4')}</button>
+        ${p.jugado ? `<button class="btn-ghost !p-2" data-anular="${p.id}" title="Anular resultado" aria-label="Anular resultado">${icon('refresh', 'w-4 h-4')}</button>` : ''}
+        <button class="btn-ghost !p-2 !text-rose-600" data-borrar="${p.id}" title="Eliminar partido" aria-label="Eliminar partido">${icon('trash', 'w-4 h-4')}</button>
+      </td></tr>`).join('') : `<tr><td colspan="7">${vacio('No hay partidos para este filtro', 'ball')}</td></tr>`;
+  }
+
+  function pintarDonut(insc: { tipo: string; total: number }[]) {
+    const total = insc.reduce((a, b) => a + b.total, 0);
+    if (!total) { $('#donut').innerHTML = vacio('Sin inscripciones todavía', 'users'); return; }
+    let acc = 0;
+    const R0 = 15.915;
+    const arcos = insc.map((x) => {
+      const p = (x.total / total) * 100;
+      const s = `<circle cx="21" cy="21" r="${R0}" fill="none" stroke="${TIPOS[x.tipo].color}" stroke-width="6" stroke-dasharray="${p} ${100 - p}" stroke-dashoffset="${25 - acc}"><title>${TIPOS[x.tipo].plural}: ${x.total}</title></circle>`;
+      acc += p;
+      return s;
+    }).join('');
+    $('#donut').innerHTML = `<div class="relative h-52 w-52"><svg viewBox="0 0 42 42" class="h-full w-full">${arcos}</svg>
+      <div class="absolute inset-0 flex flex-col items-center justify-center"><span class="text-sm">Total</span><span class="text-3xl font-extrabold">${total}</span><span class="text-xs text-slate-500">inscripciones</span></div></div>
+      <ul class="min-w-48 flex-1 space-y-3">${insc.map((x) => `<li class="flex items-center gap-3"><span class="h-3.5 w-3.5 rounded" style="background:${TIPOS[x.tipo].color}"></span><span class="flex-1 font-semibold">${TIPOS[x.tipo].plural}</span><b>${Math.round((x.total / total) * 100)} %</b><span class="w-10 text-right text-slate-500">(${x.total})</span></li>`).join('')}</ul>`;
+  }
+
+  function pintarLinea(pts: { jornada: number; goles: number }[]) {
+    if (!pts.length) { $('#linea').innerHTML = vacio('Aún no hay partidos jugados', 'chartLine'); return; }
+    const W = 520, H = 220, P = 36;
+    const max = Math.max(4, ...pts.map((p) => p.goles));
+    const x = (i: number) => P + (pts.length === 1 ? (W - 2 * P) / 2 : (i * (W - 2 * P)) / (pts.length - 1));
+    const y = (v: number) => H - P - (v / max) * (H - 2 * P);
+    const linea = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i)} ${y(p.goles)}`).join(' ');
+    const area = `${linea} L${x(pts.length - 1)} ${H - P} L${x(0)} ${H - P} Z`;
+    const grid = [0, 0.25, 0.5, 0.75, 1].map((f) => `<line x1="${P}" x2="${W - P}" y1="${y(max * f)}" y2="${y(max * f)}" class="stroke-slate-200 dark:stroke-white/10"/><text x="${P - 8}" y="${y(max * f) + 4}" text-anchor="end" class="fill-slate-500 text-[11px]">${Math.round(max * f)}</text>`).join('');
+    $('#linea').innerHTML = `<svg viewBox="0 0 ${W} ${H}" class="w-full">
+      <defs><linearGradient id="ga" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3b82f6" stop-opacity=".35"/><stop offset="1" stop-color="#3b82f6" stop-opacity="0"/></linearGradient></defs>
+      ${grid}<path d="${area}" fill="url(#ga)"/><path d="${linea}" fill="none" stroke="#2563eb" stroke-width="2.5"/>
+      ${pts.map((p, i) => `<circle cx="${x(i)}" cy="${y(p.goles)}" r="5" fill="#2563eb" stroke="#fff" stroke-width="2"><title>Jornada ${p.jornada}: ${p.goles} goles</title></circle><text x="${x(i)}" y="${H - P + 18}" text-anchor="middle" class="fill-slate-500 text-[11px]">J${p.jornada}</text><text x="${x(i)}" y="${y(p.goles) - 10}" text-anchor="middle" class="fill-navy-800 text-[11px] font-bold dark:fill-white">${p.goles}</text>`).join('')}
+    </svg>`;
+  }
+
+  // ---- Registrar resultado ----
+  const fRes = $<HTMLFormElement>('#form-resultado');
+  const vRes = new Validador(fRes, {
+    partido: [R.requerido('No hay partido seleccionado')],
+    goles_local: [R.requerido('Ingresa el marcador'), R.entero(0, 99)],
+    goles_visitante: [R.requerido('Ingresa el marcador'), R.entero(0, 99)],
+  });
+  function sincronizarMarcador() {
+    const p = partidos.find((x) => String(x.id) === $<HTMLSelectElement>('#sel-partido').value);
+    $('#rl-local').textContent = p?.local ?? 'Local';
+    $('#rl-visit').textContent = p?.visitante ?? 'Visitante';
+    (fRes.goles_local as HTMLInputElement).value = p?.jugado ? String(p.goles_local) : '';
+    (fRes.goles_visitante as HTMLInputElement).value = p?.jugado ? String(p.goles_visitante) : '';
+    vRes.limpiar();
+  }
+  $('#sel-partido').addEventListener('change', sincronizarMarcador);
+  fRes.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!vRes.validarTodo()) return;
+    await conCarga($<HTMLButtonElement>('#btn-guardar-res'), async () => {
+      try {
+        await api(`/partidos/${$<HTMLSelectElement>('#sel-partido').value}/resultado`, { method: 'PUT', body: { goles_local: (fRes.goles_local as HTMLInputElement).value, goles_visitante: (fRes.goles_visitante as HTMLInputElement).value } });
+        toast('Resultado guardado. Tabla actualizada.');
+        cargar();
+      } catch (err) { if (err instanceof ApiError) vRes.errores(err.errores); toast((err as Error).message, 'error'); }
+    });
+  });
+
+  // ---- Programar partido ----
+  const fPar = $<HTMLFormElement>('#form-partido');
+  const vPar = new Validador(fPar, {
+    local_id: [R.requerido('Elige el local')],
+    visitante_id: [R.requerido('Elige el visitante'), (v, f) => (v && v === (f.local_id as HTMLSelectElement).value ? 'No puede ser el mismo equipo' : null)],
+    jornada: [R.requerido('Indica la jornada'), R.entero(1, 60)],
+    fecha: [R.requerido('Elige la fecha')],
+    hora: [R.requerido('Elige la hora')],
+  });
+  fPar.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!vPar.validarTodo()) return;
+    const body = { ...Object.fromEntries(new FormData(fPar)), evento_id: sel.value };
+    await conCarga($<HTMLButtonElement>('#btn-programar'), async () => {
+      try {
+        await api('/partidos', { method: 'POST', body });
+        toast('Partido programado');
+        (fPar.local_id as HTMLSelectElement).value = ''; (fPar.visitante_id as HTMLSelectElement).value = '';
+        vPar.limpiar();
+        cargar();
+      } catch (err) { if (err instanceof ApiError) vPar.errores(err.errores); toast((err as Error).message, 'error'); }
+    });
+  });
+
+  $('#partidos').addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    const c = t.closest<HTMLElement>('[data-cargar]');
+    if (c) { $<HTMLSelectElement>('#sel-partido').value = c.dataset.cargar!; sincronizarMarcador(); $('#form-resultado').scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
+    const a = t.closest<HTMLElement>('[data-anular]');
+    const b = t.closest<HTMLElement>('[data-borrar]');
+    try {
+      if (a && (await confirmar({ titulo: 'Anular resultado', mensaje: 'El partido volverá a estado "programado" y la tabla se recalculará.', boton: 'Anular' }))) {
+        await api(`/partidos/${a.dataset.anular}/resultado`, { method: 'DELETE' }); toast('Resultado anulado'); cargar();
+      }
+      if (b && (await confirmar({ titulo: 'Eliminar partido', mensaje: '¿Eliminar este partido del fixture?', boton: 'Eliminar', peligro: true }))) {
+        await api(`/partidos/${b.dataset.borrar}`, { method: 'DELETE' }); toast('Partido eliminado'); cargar();
+      }
+    } catch (err) { toast((err as Error).message, 'error'); }
+  });
+
+  // ---- Exportar / compartir ----
+  $('#btn-pdf').addEventListener('click', () => window.print());
+  $('#btn-excel').addEventListener('click', () => {
+    const ev = sel.options[sel.selectedIndex]?.text.split(' · ')[0] ?? 'evento';
+    descargarCSV(`reporte_${ev.replace(/[^\w]+/g, '_')}.csv`, [
+      [`Reporte: ${ev}`], [], ['Tabla de posiciones'], ['#', 'Equipo', 'PJ', 'G', 'E', 'P', 'GF', 'GC', 'DG', 'Pts'],
+      ...datos.tabla.map((r, i) => [i + 1, r.equipo, r.pj, r.g, r.e, r.p, r.gf, r.gc, r.dg, r.pts]),
+      [], ['Partidos'], ['Jornada', 'Fecha', 'Hora', 'Local', 'Goles local', 'Goles visitante', 'Visitante', 'Estado'],
+      ...partidos.map((p) => [p.jornada, p.fecha, p.hora.slice(0, 5), p.local, p.goles_local ?? '', p.goles_visitante ?? '', p.visitante, p.jugado ? 'Jugado' : 'Programado']),
+    ]);
+    toast('Reporte exportado');
+  });
+  $('#btn-share').addEventListener('click', async () => {
+    const ev = sel.options[sel.selectedIndex]?.text.split(' · ')[0] ?? '';
+    const top = datos.tabla.slice(0, 3).map((r, i) => `${i + 1}. ${r.equipo} (${r.pts} pts)`).join('\n');
+    const texto = `🏆 ${ev}\nTabla de posiciones:\n${top}\nPartidos jugados: ${datos.jugados}/${datos.total}`;
+    const url = `${location.origin}/resultados?evento=${sel.value}`;
+    if (navigator.share) { try { await navigator.share({ title: ev, text: texto, url }); } catch {} }
+    else { await navigator.clipboard.writeText(`${texto}\n${url}`); toast('Resumen copiado al portapapeles'); }
+  });
+
+  sel.addEventListener('change', () => { history.replaceState(null, '', `?evento=${sel.value}`); cargar(); });
+  $('#sel-fase').addEventListener('change', pintarPartidos);
+  $('#sel-estado').addEventListener('change', pintarPartidos);
+
+  (async () => {
+    eventos = await llenarEventos(sel, { preferido: qs('evento') });
+    if (!qs('evento')) {
+      const conEquipos = eventos.find((e) => e.num_equipos > 0 && e.estado !== 'cancelado');
+      if (conEquipos) sel.value = String(conEquipos.id);
+    }
+    if (!eventos.length) { $('#stats').innerHTML = `<div class="card sm:col-span-2 xl:col-span-4">${vacio('No hay eventos registrados', 'calendar')}</div>`; return; }
+    await cargar();
+  })().catch((e) => toast(e.message, 'error'));
+</script>

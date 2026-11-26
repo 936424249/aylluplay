@@ -1,0 +1,23 @@
+---
+import { APP } from '../lib/config';
+interface Props { size?: 'sm' | 'md' | 'lg'; claro?: boolean; lema?: boolean }
+const { size = 'md', claro = true, lema = true } = Astro.props;
+const t = { sm: 'text-xl', md: 'text-2xl', lg: 'text-4xl' }[size];
+const s = { sm: 'w-9 h-9', md: 'w-11 h-11', lg: 'w-16 h-16' }[size];
+---
+<a href="/" class="flex items-center gap-2.5" aria-label={`${APP.nombre} - inicio`}>
+  <svg viewBox="0 0 64 64" class={s} aria-hidden="true">
+    <!-- tres figuras celebrando: el ayllu que juega -->
+    <circle cx="16" cy="17" r="5.5" fill="#fb923c" />
+    <circle cx="32" cy="11" r="6" fill={claro ? '#ffffff' : '#0b1f3a'} />
+    <circle cx="48" cy="17" r="5.5" fill="#fb923c" />
+    <path d="M6 22 L14 33 L20 30 L24 44" stroke="#fb923c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M58 22 L50 33 L44 30 L40 44" stroke="#fb923c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M22 16 L30 26 L34 26 L42 16 M32 26 L32 42" stroke={claro ? '#ffffff' : '#0b1f3a'} stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" fill="none" />
+    <path d="M8 54 Q32 40 58 50" stroke="#f97316" stroke-width="5" stroke-linecap="round" fill="none" />
+  </svg>
+  <span class="leading-tight">
+    <span class={`block font-extrabold tracking-tight ${t}`}><span class={claro ? 'text-white' : 'text-navy-900 dark:text-white'}>{APP.parte1}</span><span class="text-brand-500">{APP.parte2}</span></span>
+    {lema && <span class={`block text-[10.5px] font-medium ${claro ? 'text-slate-300' : 'text-slate-500 dark:text-slate-400'}`}>{APP.lema}</span>}
+  </span>
+</a>

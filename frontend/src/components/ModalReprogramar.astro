@@ -1,0 +1,19 @@
+---
+import Icon from './Icon.astro';
+---
+<dialog id="modal-reprogramar" class="modal">
+  <form id="form-reprogramar" method="dialog">
+    <div class="modal-head"><h3 class="card-title"><Icon name="calendar" class="w-5 h-5 text-brand-500" />Reprogramar evento</h3><button type="button" class="btn-ghost" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
+    <div class="modal-body">
+      <p id="rp-nombre" class="mb-4 font-semibold text-navy-900 dark:text-white"></p>
+      <div class="grid grid-cols-2 gap-x-4 gap-y-2">
+        <div><label class="label req" for="rp-fi">Nueva fecha de inicio</label><input id="rp-fi" name="fecha_inicio" type="date" class="input" /><p class="field-error" data-error="fecha_inicio"></p></div>
+        <div><label class="label req" for="rp-ff">Nueva fecha de fin</label><input id="rp-ff" name="fecha_fin" type="date" class="input" /><p class="field-error" data-error="fecha_fin"></p></div>
+        <div><label class="label req" for="rp-hi">Hora de inicio</label><input id="rp-hi" name="hora_inicio" type="time" class="input" /><p class="field-error" data-error="hora_inicio"></p></div>
+        <div><label class="label req" for="rp-hf">Hora de fin</label><input id="rp-hf" name="hora_fin" type="time" class="input" /><p class="field-error" data-error="hora_fin"></p></div>
+      </div>
+      <p class="hint flex items-center gap-1"><Icon name="info" class="w-3.5 h-3.5" />Si el cierre de inscripciones queda después del nuevo inicio, se ajustará automáticamente.</p>
+    </div>
+    <div class="modal-foot"><button type="button" class="btn-outline" data-cerrar>Cancelar</button><button type="submit" id="rp-guardar" class="btn-primary"><Icon name="save" class="w-4 h-4" />Guardar nueva fecha</button></div>
+  </form>
+</dialog>

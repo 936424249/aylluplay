@@ -1,0 +1,104 @@
+---
+import AuthLayout from '../layouts/AuthLayout.astro';
+import Icon from '../components/Icon.astro';
+---
+<AuthLayout titulo="Iniciar sesión">
+  <h2 class="text-3xl font-extrabold text-navy-900 dark:text-white" data-i18n>¡Bienvenido de nuevo!</h2>
+  <p class="mt-1.5 text-slate-500 dark:text-slate-400" data-i18n>Ingresa con tu cuenta para gestionar tus eventos.</p>
+
+  <div id="alerta" class="mt-5 hidden rounded-xl border px-4 py-3 text-sm font-medium" role="alert"></div>
+
+  <form id="form-login" class="mt-6 space-y-4">
+    <div>
+      <label for="email" class="label req" data-i18n>Correo electrónico</label>
+      <div class="relative">
+        <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="mail" class="w-4.5 h-4.5" /></span>
+        <input id="email" name="email" type="email" autocomplete="email" class="input pl-10" placeholder="nombre@correo.com" maxlength="120" />
+      </div>
+      <p class="field-error" data-error="email"></p>
+    </div>
+    <div>
+      <label for="password" class="label req" data-i18n>Contraseña</label>
+      <div class="relative">
+        <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="lock" class="w-4.5 h-4.5" /></span>
+        <input id="password" name="password" type="password" autocomplete="current-password" class="input pr-11 pl-10" placeholder="Tu contraseña" data-i18n-ph maxlength="64" />
+        <button type="button" data-ver="password" class="absolute top-1/2 right-2 -translate-y-1/2 rounded-lg p-1.5 text-slate-400 hover:text-navy-700 dark:hover:text-white" aria-label="Mostrar contraseña">
+          <span class="ic-ver"><Icon name="eye" class="w-4.5 h-4.5" /></span><span class="ic-ocultar hidden"><Icon name="eyeOff" class="w-4.5 h-4.5" /></span>
+        </button>
+      </div>
+      <p class="field-error" data-error="password"></p>
+    </div>
+    <div class="flex items-center justify-between text-sm">
+      <label class="flex cursor-pointer items-center gap-2 text-slate-600 dark:text-slate-300"><input type="checkbox" id="recordar" class="h-4 w-4 accent-brand-500" /><span data-i18n>Recordar mi correo</span></label>
+      <button type="button" id="btn-olvido" class="font-semibold text-navy-600 hover:underline dark:text-brand-400" data-i18n>¿Olvidaste tu contraseña?</button>
+    </div>
+    <button id="btn-ingresar" type="submit" class="btn-primary w-full !py-3 text-base"><Icon name="door" class="w-5 h-5" /><span data-i18n>Iniciar sesión</span></button>
+  </form>
+
+  <p class="mt-6 text-center text-sm text-slate-600 dark:text-slate-300"><span data-i18n>¿No tienes cuenta?</span> <a href="/registro" class="font-bold text-brand-600 hover:underline dark:text-brand-400" data-i18n>Crea una aquí</a></p>
+
+  <div class="mt-8 rounded-2xl border border-dashed border-slate-300 p-4 dark:border-white/15">
+    <p class="mb-3 flex items-center gap-2 text-xs font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400"><Icon name="info" class="w-4 h-4" /><span data-i18n>Cuentas de prueba</span></p>
+    <div class="grid grid-cols-2 gap-2">
+      <button type="button" class="btn-outline !justify-start text-left" data-demo="admin@aylluplay.pe|Admin123*"><Icon name="shield" class="w-4 h-4 text-brand-500" /><span><b class="block text-xs" data-i18n>Administrador</b><span class="text-[11px] text-slate-500">Admin123*</span></span></button>
+      <button type="button" class="btn-outline !justify-start text-left" data-demo="usuario@aylluplay.pe|Usuario123*"><Icon name="user" class="w-4 h-4 text-brand-500" /><span><b class="block text-xs" data-i18n>Usuario</b><span class="text-[11px] text-slate-500">Usuario123*</span></span></button>
+    </div>
+  </div>
+</AuthLayout>
+
+<script>
+  import { api, sesion, ApiError, type Usuario } from '../lib/api';
+  import { Validador, R, activarVerPassword } from '../lib/validacion';
+  import { $, conCarga, qs } from '../lib/ui';
+  import { t } from '../lib/i18n';
+
+  const form = $<HTMLFormElement>('#form-login');
+  const v = new Validador(form, {
+    email: [R.requerido('Ingresa tu correo'), R.email()],
+    password: [R.requerido('Ingresa tu contraseña')],
+  });
+  activarVerPassword();
+
+  const alerta = (msg: string, tipo: 'error' | 'info' = 'error') => {
+    const a = $('#alerta');
+    a.textContent = t(msg);
+    a.className = `mt-5 rounded-xl border px-4 py-3 text-sm font-medium ${tipo === 'error' ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300' : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300'}`;
+  };
+  if (qs('expirada')) alerta('Tu sesión expiró. Vuelve a iniciar sesión.', 'info');
+  if (qs('registrado')) alerta('Cuenta creada. Ya puedes iniciar sesión.', 'info');
+
+  const recordado = localStorage.getItem('ap_recordar');
+  if (recordado) { (form.email as HTMLInputElement).value = recordado; $<HTMLInputElement>('#recordar').checked = true; }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-demo]').forEach((b) =>
+    b.addEventListener('click', () => {
+      const [e, p] = b.dataset.demo!.split('|');
+      (form.email as HTMLInputElement).value = e;
+      (form.password as HTMLInputElement).value = p;
+      v.limpiar();
+      form.requestSubmit();
+    }),
+  );
+
+  $('#btn-olvido').addEventListener('click', () =>
+    alerta('Por seguridad, solicita el restablecimiento de tu contraseña al administrador del sistema (admin@aylluplay.pe).', 'info'));
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    $('#alerta').classList.add('hidden');
+    if (!v.validarTodo()) return;
+    await conCarga($<HTMLButtonElement>('#btn-ingresar'), async () => {
+      try {
+        const email = (form.email as HTMLInputElement).value.trim();
+        const r = await api<{ token: string; usuario: Usuario }>('/auth/login', { method: 'POST', body: { email, password: (form.password as HTMLInputElement).value } });
+        if ($<HTMLInputElement>('#recordar').checked) localStorage.setItem('ap_recordar', email);
+        else localStorage.removeItem('ap_recordar');
+        sesion.guardar(r.token, r.usuario);
+        location.href = '/';
+      } catch (err) {
+        if (err instanceof ApiError && Object.keys(err.errores).length) v.errores(err.errores);
+        else alerta((err as Error).message);
+      }
+    });
+  });
+</script>

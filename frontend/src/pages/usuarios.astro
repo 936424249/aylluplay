@@ -1,0 +1,97 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+---
+<AppLayout titulo="Usuarios" activo="usuarios" soloAdmin>
+  <div class="mb-6 flex items-center gap-3">
+    <span class="rounded-2xl bg-navy-100 p-3 text-navy-700 dark:bg-white/10 dark:text-white"><Icon name="shield" class="w-7 h-7" /></span>
+    <div><h1 class="text-3xl font-extrabold text-navy-900 dark:text-white">Usuarios</h1><p class="text-slate-500 dark:text-slate-400">Gestiona cuentas, roles y accesos al sistema.</p></div>
+  </div>
+
+  <div id="stats" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
+
+  <div class="card mb-4 grid gap-3 p-4 md:grid-cols-[2fr_1fr_auto]">
+    <div class="relative">
+      <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" class="w-4 h-4" /></span>
+      <input id="q" type="search" class="input pl-10" placeholder="Buscar por nombre, DNI o correo..." />
+    </div>
+    <select id="rol" class="input" aria-label="Rol"><option value="">Todos los roles</option><option value="admin">Administradores</option><option value="usuario">Usuarios</option></select>
+    <button id="csv" class="btn-outline"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar</button>
+  </div>
+
+  <div class="card overflow-hidden">
+    <div class="overflow-x-auto">
+      <table class="tabla">
+        <thead><tr><th>Usuario</th><th>DNI</th><th>Contacto</th><th>Eventos</th><th>Registro</th><th>Rol</th><th>Activo</th><th class="text-right">Acciones</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+</AppLayout>
+
+<script>
+  import { api, sesion } from '../lib/api';
+  import { icon } from '../lib/icons';
+  import { $, esc, toast, confirmar, fecha, avatar, vacio, descargarCSV, hoyISO } from '../lib/ui';
+
+  const yo = sesion.usuario()!.id;
+  let usuarios: any[] = [];
+
+  async function cargar() {
+    usuarios = await api<any[]>('/usuarios');
+    const card = (t: string, v: number, ic: string, c: string) => `<div class="card flex items-center gap-4 p-4"><span class="flex h-12 w-12 items-center justify-center rounded-2xl ${c}">${icon(ic, 'w-6 h-6')}</span><div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">${t}</p><p class="text-3xl font-extrabold">${v}</p></div></div>`;
+    $('#stats').innerHTML = card('Total', usuarios.length, 'users', 'bg-blue-100 text-blue-600 dark:bg-blue-500/15')
+      + card('Administradores', usuarios.filter((u) => u.rol === 'admin').length, 'shield', 'bg-brand-100 text-brand-600 dark:bg-brand-500/15')
+      + card('Activos', usuarios.filter((u) => u.activo).length, 'checkCircle', 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15')
+      + card('Desactivados', usuarios.filter((u) => !u.activo).length, 'lock', 'bg-rose-100 text-rose-600 dark:bg-rose-500/15');
+    pintar();
+  }
+
+  function pintar() {
+    const q = $<HTMLInputElement>('#q').value.trim().toLowerCase(), rol = $<HTMLSelectElement>('#rol').value;
+    const l = usuarios.filter((u) => (!rol || u.rol === rol) && (!q || `${u.nombres} ${u.apellidos} ${u.dni} ${u.email}`.toLowerCase().includes(q)));
+    $('#tbody').innerHTML = l.length ? l.map((u) => {
+      const soyYo = u.id === yo;
+      return `<tr class="${u.activo ? '' : 'opacity-60'}">
+        <td><div class="flex items-center gap-3">${avatar(u.nombres + ' ' + u.apellidos)}<div><p class="font-bold whitespace-nowrap">${esc(u.nombres)} ${esc(u.apellidos)}${soyYo ? ' <span class="text-xs font-normal text-brand-600">(tú)</span>' : ''}</p><p class="text-xs text-slate-500">${esc(u.email)}</p></div></div></td>
+        <td>${esc(u.dni)}</td><td class="whitespace-nowrap">+51 ${esc(u.telefono)}</td><td class="text-center">${u.eventos}</td><td class="whitespace-nowrap">${fecha(u.creado_en.slice(0, 10))}</td>
+        <td><select class="input !w-36 !py-1.5" data-rol="${u.id}" ${soyYo ? 'disabled' : ''} aria-label="Rol"><option value="usuario" ${u.rol === 'usuario' ? 'selected' : ''}>Usuario</option><option value="admin" ${u.rol === 'admin' ? 'selected' : ''}>Administrador</option></select></td>
+        <td><label class="inline-flex items-center ${soyYo ? 'pointer-events-none opacity-50' : ''}"><input type="checkbox" class="peer sr-only" data-activo="${u.id}" ${u.activo ? 'checked' : ''} ${soyYo ? 'disabled' : ''} aria-label="Cuenta activa" /><span class="switch"></span></label></td>
+        <td class="text-right">${soyYo ? '' : `<button class="btn-ghost !p-2 !text-rose-600" data-borrar="${u.id}" aria-label="Eliminar usuario">${icon('trash', 'w-4 h-4')}</button>`}</td>
+      </tr>`;
+    }).join('') : `<tr><td colspan="8">${vacio('No se encontraron usuarios', 'users')}</td></tr>`;
+  }
+
+  $('#tbody').addEventListener('change', async (e) => {
+    const t = e.target as HTMLInputElement;
+    try {
+      if (t.dataset.rol) {
+        const u = usuarios.find((x) => String(x.id) === t.dataset.rol);
+        if (!(await confirmar({ titulo: 'Cambiar rol', mensaje: `¿Cambiar a ${u.nombres} al rol de ${t.value === 'admin' ? 'Administrador' : 'Usuario'}?` }))) { t.value = u.rol; return; }
+        await api(`/usuarios/${u.id}`, { method: 'PATCH', body: { rol: t.value } });
+        toast('Rol actualizado');
+      }
+      if (t.dataset.activo) {
+        await api(`/usuarios/${t.dataset.activo}`, { method: 'PATCH', body: { activo: t.checked } });
+        toast(t.checked ? 'Cuenta activada' : 'Cuenta desactivada: ya no podrá iniciar sesión');
+      }
+      cargar();
+    } catch (err) { toast((err as Error).message, 'error'); cargar(); }
+  });
+  $('#tbody').addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-borrar]');
+    if (!b) return;
+    const u = usuarios.find((x) => String(x.id) === b.dataset.borrar);
+    if (!(await confirmar({ titulo: 'Eliminar usuario', mensaje: `Se eliminará a ${u.nombres} ${u.apellidos} junto con sus ${u.eventos} eventos y sus reclamos. Considera desactivar la cuenta en su lugar.`, boton: 'Eliminar definitivamente', peligro: true }))) return;
+    try { await api(`/usuarios/${u.id}`, { method: 'DELETE' }); toast('Usuario eliminado'); cargar(); } catch (err) { toast((err as Error).message, 'error'); }
+  });
+  $('#q').addEventListener('input', pintar);
+  $('#rol').addEventListener('change', pintar);
+  $('#csv').addEventListener('click', () => {
+    descargarCSV(`usuarios_${hoyISO()}.csv`, [['Nombres', 'Apellidos', 'DNI', 'Correo', 'Celular', 'Rol', 'Activo', 'Eventos', 'Registro'],
+      ...usuarios.map((u) => [u.nombres, u.apellidos, u.dni, u.email, u.telefono, u.rol, u.activo ? 'Sí' : 'No', u.eventos, u.creado_en])]);
+    toast('Archivo exportado');
+  });
+
+  cargar().catch((e) => toast(e.message, 'error'));
+</script>

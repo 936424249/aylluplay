@@ -1,0 +1,144 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+---
+<AppLayout titulo="Equipos" activo="equipos">
+  <div class="mb-6 flex flex-wrap items-center justify-between gap-4">
+    <div class="flex items-center gap-3">
+      <span class="rounded-2xl bg-brand-100 p-3 text-brand-600 dark:bg-brand-500/15"><Icon name="team" class="w-7 h-7" /></span>
+      <div><h1 class="text-3xl font-extrabold text-navy-900 dark:text-white">Equipos</h1><p class="text-slate-500 dark:text-slate-400">Registra y organiza los equipos de cada evento.</p></div>
+    </div>
+    <button id="btn-nuevo" class="btn-primary"><Icon name="plus" class="w-4 h-4" />Registrar equipo</button>
+  </div>
+
+  <section class="card mb-6 grid gap-3 p-4 md:grid-cols-[1fr_1fr]">
+    <select id="sel-evento" class="input" aria-label="Evento"></select>
+    <div class="relative">
+      <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" class="w-4 h-4" /></span>
+      <input id="buscar" type="search" class="input pl-10" placeholder="Buscar equipo..." maxlength="60" />
+    </div>
+  </section>
+
+  <div id="lista" class="grid gap-5 md:grid-cols-2 2xl:grid-cols-3"><div class="skeleton h-48"></div><div class="skeleton h-48"></div></div>
+
+  <dialog id="modal-equipo" class="modal">
+    <form id="form-equipo">
+      <div class="modal-head"><h3 id="me-titulo" class="card-title">Registrar equipo</h3><button type="button" class="btn-ghost" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
+      <div class="modal-body space-y-2">
+        <div><label for="me-evento" class="label req">Evento</label><select id="me-evento" name="evento_id" class="input"></select><p class="field-error" data-error="evento_id"></p></div>
+        <div><label for="me-nombre" class="label req">Nombre del equipo</label><input id="me-nombre" name="nombre" class="input" maxlength="80" placeholder="Ej. Juventud Comunal" /><p class="field-error" data-error="nombre"></p></div>
+        <div class="grid grid-cols-[1fr_140px] gap-3">
+          <div><label for="me-delegado" class="label">Delegado</label><input id="me-delegado" name="delegado" class="input" data-filtro="letras" maxlength="120" placeholder="Nombre del delegado" /><p class="field-error" data-error="delegado"></p></div>
+          <div><label for="me-max" class="label req">Máx. integrantes</label><input id="me-max" name="max_jugadores" class="input" data-filtro="digitos" inputmode="numeric" maxlength="2" value="18" /><p class="field-error" data-error="max_jugadores"></p></div>
+        </div>
+      </div>
+      <div class="modal-foot"><button type="button" class="btn-outline" data-cerrar>Cancelar</button><button id="me-guardar" type="submit" class="btn-primary"><Icon name="save" class="w-4 h-4" />Guardar</button></div>
+    </form>
+  </dialog>
+</AppLayout>
+
+<script>
+  import { api, sesion, ApiError } from '../lib/api';
+  import { icon } from '../lib/icons';
+  import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
+  import { $, esc, toast, confirmar, conCarga, qs, avatar, badge, vacio, abrirModal, cerrarModal } from '../lib/ui';
+  import { Validador, R } from '../lib/validacion';
+  import { llenarEventos } from '../lib/selector';
+
+  const admin = sesion.esAdmin();
+  const sel = $<HTMLSelectElement>('#sel-evento');
+  let equipos: any[] = [];
+  let editando: number | null = null;
+
+  async function cargar() {
+    equipos = await api<any[]>(`/equipos${sel.value ? '?evento_id=' + sel.value : ''}`);
+    pintar();
+  }
+  function pintar() {
+    const q = $<HTMLInputElement>('#buscar').value.trim().toLowerCase();
+    const l = equipos.filter((e) => !q || e.nombre.toLowerCase().includes(q) || (e.delegado ?? '').toLowerCase().includes(q));
+    $('#lista').innerHTML = l.length ? l.map((q) => {
+      const pct = Math.min(100, Math.round((q.integrantes / q.max_jugadores) * 100));
+      return `<article class="card p-5" data-id="${q.id}">
+        <div class="flex items-start gap-3">${avatar(q.nombre, 'w-12 h-12 text-sm')}
+          <div class="min-w-0 flex-1"><h3 class="truncate text-lg font-extrabold text-navy-900 dark:text-white">${esc(q.nombre)}</h3><p class="truncate text-xs text-slate-500">${esc(q.evento)}</p></div>
+          ${admin ? `<button class="btn-ghost !p-2" data-editar="${q.id}" aria-label="Editar equipo">${icon('edit', 'w-4 h-4')}</button><button class="btn-ghost !p-2 !text-rose-600" data-borrar="${q.id}" aria-label="Eliminar equipo">${icon('trash', 'w-4 h-4')}</button>` : ''}
+        </div>
+        <p class="mt-3 flex items-center gap-2 text-sm text-slate-600 dark:text-slate-300">${icon('user', 'w-4 h-4 text-slate-400')}Delegado: <b>${esc(q.delegado ?? 'Sin asignar')}</b></p>
+        <div class="mt-3 flex justify-between text-xs font-semibold"><span>${q.integrantes} / ${q.max_jugadores} integrantes</span><span>${pct}%</span></div>
+        <div class="mt-1 h-2 rounded-full bg-slate-100 dark:bg-white/10"><div class="h-2 rounded-full ${pct >= 100 ? 'bg-emerald-500' : 'bg-brand-500'}" style="width:${pct}%"></div></div>
+        <div class="mt-4 flex gap-2">
+          <button class="btn-outline btn-sm flex-1" data-ver="${q.id}">${icon('users', 'w-4 h-4')}Ver integrantes</button>
+          <a class="btn-primary btn-sm flex-1 ${pct >= 100 ? 'pointer-events-none opacity-50' : ''}" href="/participantes?evento=${q.evento_id}&nuevo=1">${icon('userPlus', 'w-4 h-4')}Inscribir</a>
+        </div>
+        <ul class="integrantes mt-3 hidden divide-y divide-slate-100 dark:divide-white/5"></ul>
+      </article>`;
+    }).join('') : `<div class="card md:col-span-2 2xl:col-span-3">${vacio('No hay equipos registrados para este filtro', 'team')}</div>`;
+  }
+
+  $('#lista').addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    const ver = t.closest<HTMLElement>('[data-ver]');
+    if (ver) {
+      const ul = ver.closest('article')!.querySelector('.integrantes')!;
+      if (!ul.classList.contains('hidden')) { ul.classList.add('hidden'); return; }
+      const r = await api<{ data: any[] }>(`/participantes?equipo_id=${ver.dataset.ver}&limit=50`);
+      ul.innerHTML = r.data.length ? r.data.map((p) => `<li class="flex items-center gap-2 py-2 text-sm">${avatar(p.nombres + ' ' + p.apellidos, 'w-7 h-7 text-[10px]')}<span class="flex-1 truncate">${esc(p.nombres)} ${esc(p.apellidos)}</span>${badge(CATEGORIAS[p.categoria].label, CATEGORIAS[p.categoria].cls)}${badge(ESTADOS_PART[p.estado].label, ESTADOS_PART[p.estado].cls)}</li>`).join('') : '<li class="py-2 text-sm text-slate-500">Sin integrantes aún</li>';
+      ul.classList.remove('hidden');
+      return;
+    }
+    const ed = t.closest<HTMLElement>('[data-editar]');
+    if (ed) return abrir(equipos.find((q) => String(q.id) === ed.dataset.editar));
+    const del = t.closest<HTMLElement>('[data-borrar]');
+    if (del) {
+      const q = equipos.find((x) => String(x.id) === del.dataset.borrar);
+      if (!(await confirmar({ titulo: 'Eliminar equipo', mensaje: `¿Eliminar "${q.nombre}"? Sus integrantes quedarán como individuales y se borrarán sus partidos.`, boton: 'Eliminar', peligro: true }))) return;
+      try { await api(`/equipos/${q.id}`, { method: 'DELETE' }); toast('Equipo eliminado'); cargar(); } catch (err) { toast((err as Error).message, 'error'); }
+    }
+  });
+
+  const form = $<HTMLFormElement>('#form-equipo');
+  const v = new Validador(form, {
+    evento_id: [R.requerido('Selecciona el evento')],
+    nombre: [R.requerido('Ingresa el nombre del equipo'), R.min(3), R.max(80)],
+    delegado: [R.soloLetras('El delegado')],
+    max_jugadores: [R.requerido('Indica el máximo'), R.entero(5, 40)],
+  });
+  function abrir(q?: any) {
+    editando = q?.id ?? null;
+    form.reset();
+    v.limpiar();
+    $('#me-titulo').textContent = q ? 'Editar equipo' : 'Registrar equipo';
+    const g = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+    if (q) { g('evento_id').value = String(q.evento_id); g('nombre').value = q.nombre; g('delegado').value = q.delegado ?? ''; g('max_jugadores').value = q.max_jugadores; }
+    else if (sel.value) g('evento_id').value = sel.value;
+    abrirModal('modal-equipo');
+  }
+  $('#btn-nuevo').addEventListener('click', () => abrir());
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!v.validarTodo()) return;
+    const body = Object.fromEntries(new FormData(form));
+    await conCarga($<HTMLButtonElement>('#me-guardar'), async () => {
+      try {
+        await api(editando ? `/equipos/${editando}` : '/equipos', { method: editando ? 'PUT' : 'POST', body });
+        cerrarModal('modal-equipo');
+        toast(editando ? 'Equipo actualizado' : 'Equipo registrado');
+        cargar();
+      } catch (err) {
+        if (err instanceof ApiError && Object.keys(err.errores).length) v.errores(err.errores);
+        else toast((err as Error).message, 'error');
+      }
+    });
+  });
+
+  sel.addEventListener('change', () => { history.replaceState(null, '', sel.value ? `?evento=${sel.value}` : location.pathname); cargar(); });
+  $('#buscar').addEventListener('input', pintar);
+
+  (async () => {
+    await llenarEventos(sel, { vacio: 'Todos los eventos', preferido: qs('evento') });
+    await llenarEventos($<HTMLSelectElement>('#me-evento'), { vacio: 'Selecciona un evento', filtro: (e) => admin || !['finalizado', 'cancelado'].includes(e.estado) });
+    await cargar();
+    if (qs('nuevo')) abrir();
+  })().catch((e) => toast(e.message, 'error'));
+</script>

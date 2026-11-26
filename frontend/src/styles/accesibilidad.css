@@ -1,0 +1,99 @@
+/* =====================================================================
+   Modo Alto Contraste Externo (Actividad 18 – Diseño inclusivo)
+   Se activa con la clase .alto-contraste en <html>.
+   Resuelve a la vez:
+   - Permanente: baja visión / daltonismo  → contraste 21:1, negrita 700,
+     estados con ícono + texto (nunca solo color)
+   - Temporal: brazo enyesado, solo teclado → foco visible de 4px + halo
+     amarillo, objetivos de 48px, atajo Alt+C
+   - Situacional: sol intenso en la cancha  → fondo blanco puro, sin
+     degradados ni sombras, bordes sólidos de 2px
+   ===================================================================== */
+
+/* Foco visible para todos (no solo en alto contraste) */
+:focus-visible {
+  outline: 3px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
+
+html.alto-contraste {
+  color-scheme: light;
+  font-size: 112.5%; /* 18px base */
+}
+
+/* 1. Fondo blanco puro, texto negro y negrita 700 en todo */
+html.alto-contraste body {
+  background: #fff !important;
+  color: #000 !important;
+}
+html.alto-contraste body *:not(svg):not(svg *) {
+  color: #000 !important;
+  font-weight: 700 !important;
+}
+
+/* 2. Sin degradados, sombras ni transparencias decorativas */
+html.alto-contraste *,
+html.alto-contraste *::before,
+html.alto-contraste *::after {
+  background-image: none !important;
+  box-shadow: none !important;
+  text-shadow: none !important;
+  backdrop-filter: none !important;
+}
+html.alto-contraste :is(main, header, .card, .modal, .input, select, textarea, [class*="bg-slate-"], [class*="bg-white"], [class*="bg-navy-50"], [class*="bg-brand-50"], [class*="bg-brand-100"]) {
+  background-color: #fff !important;
+}
+
+/* 3. Bordes sólidos de 2px en tarjetas, campos y botones */
+html.alto-contraste :is(.card, .modal, .input, select, textarea, .chip-tab, .badge, .btn, .btn-primary, .btn-navy, .btn-outline, .btn-outline-brand, .btn-danger, .btn-ghost, .respuesta) {
+  border: 2px solid #000 !important;
+}
+html.alto-contraste header { border-bottom: 2px solid #000 !important; }
+html.alto-contraste .input::placeholder,
+html.alto-contraste textarea::placeholder { color: #333 !important; opacity: 1; }
+
+/* 4. Botones: principal negro con texto blanco; secundarios blanco con borde negro */
+html.alto-contraste :is(.btn-primary, .btn-navy, .bg-blue-600, .chip-tab[aria-selected="true"]) {
+  background-color: #000 !important;
+}
+html.alto-contraste :is(.btn-primary, .btn-navy, .bg-blue-600, .chip-tab[aria-selected="true"]),
+html.alto-contraste :is(.btn-primary, .btn-navy, .bg-blue-600, .chip-tab[aria-selected="true"]) * {
+  color: #fff !important;
+}
+html.alto-contraste .btn-danger { background-color: #b00020 !important; }
+html.alto-contraste .btn-danger, html.alto-contraste .btn-danger * { color: #fff !important; }
+html.alto-contraste :is(.btn-outline, .btn-outline-brand, .btn-ghost, .badge) { background-color: #fff !important; }
+
+/* 5. Objetivos táctiles grandes (WCAG 2.5.5: mínimo 44px) */
+html.alto-contraste :is(.btn, .btn-primary, .btn-navy, .btn-outline, .btn-outline-brand, .btn-danger, .chip-tab, .nav-link, .input, select) {
+  min-height: 48px;
+}
+
+/* 6. Foco muy visible para quien navega solo con teclado */
+html.alto-contraste :focus-visible {
+  outline: 4px solid #000 !important;
+  outline-offset: 3px !important;
+  box-shadow: 0 0 0 8px #ffd400 !important;
+}
+
+/* 7. Menú lateral: negro con texto blanco; opción activa invertida */
+html.alto-contraste #sidebar { background: #000 !important; }
+html.alto-contraste #sidebar *:not(svg):not(svg *) { color: #fff !important; }
+html.alto-contraste #sidebar .nav-link { border: 2px solid transparent; }
+html.alto-contraste #sidebar .nav-link.activo { background: #fff !important; border-color: #fff; }
+html.alto-contraste #sidebar .nav-link.activo,
+html.alto-contraste #sidebar .nav-link.activo * { color: #000 !important; }
+html.alto-contraste #sidebar .nav-link:hover { border-color: #fff; }
+
+/* 8. Tablas legibles */
+html.alto-contraste .tabla th { background: #000 !important; }
+html.alto-contraste .tabla th, html.alto-contraste .tabla th * { color: #fff !important; }
+html.alto-contraste .tabla td { border-top: 2px solid #000 !important; }
+
+/* 9. Avisos (toasts): negro sólido, texto blanco, borde amarillo */
+html.alto-contraste #toasts > div { background: #000 !important; border: 3px solid #ffd400; }
+html.alto-contraste #toasts > div * { color: #fff !important; }
+
+/* 10. Interruptores y barras con borde */
+html.alto-contraste .switch { border: 2px solid #000; }
+html.alto-contraste input:checked + .switch { background: #000 !important; }

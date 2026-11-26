@@ -1,0 +1,47 @@
+---
+// Controles de sonido / vibración / volumen (WCAG 1.4.2: el usuario controla el audio)
+import Icon from './Icon.astro';
+---
+<div class="pref-feedback space-y-4">
+  <label class="flex cursor-pointer items-center gap-4">
+    <span class="text-brand-500"><Icon name="bell" /></span>
+    <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white" data-i18n>Sonidos del sistema</b><span class="text-xs text-slate-500 dark:text-slate-400">Firmas sonoras de éxito, error, cancelación y progreso.</span></span>
+    <input type="checkbox" data-pref="sonido" class="peer sr-only" /><span class="switch"></span>
+  </label>
+  <label class="flex cursor-pointer items-center gap-4">
+    <span class="text-brand-500"><Icon name="phone" /></span>
+    <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white" data-i18n>Vibración</b><span class="pref-vib-txt text-xs text-slate-500 dark:text-slate-400">Patrones hápticos (Chrome en Android).</span></span>
+    <input type="checkbox" data-pref="vibracion" class="peer sr-only" /><span class="switch"></span>
+  </label>
+  <div class="flex items-center gap-4">
+    <span class="text-brand-500"><Icon name="sliders" /></span>
+    <label class="flex-1"><b class="block text-sm text-navy-900 dark:text-white"><span data-i18n>Volumen</span> <span class="pref-vol-txt font-normal text-slate-500"></span></b>
+      <input type="range" min="0" max="100" step="5" data-pref="volumen" class="mt-2 w-full accent-brand-500" aria-label="Volumen de los sonidos" />
+    </label>
+  </div>
+</div>
+
+<script>
+  import { leerPrefs, guardarPrefs, feedback, soportaVibracion } from '../lib/feedback';
+
+  document.querySelectorAll<HTMLElement>('.pref-feedback').forEach((cont) => {
+    const sonido = cont.querySelector<HTMLInputElement>('[data-pref="sonido"]')!;
+    const vib = cont.querySelector<HTMLInputElement>('[data-pref="vibracion"]')!;
+    const vol = cont.querySelector<HTMLInputElement>('[data-pref="volumen"]')!;
+    const pintar = () => {
+      const p = leerPrefs();
+      sonido.checked = p.sonido;
+      vib.checked = p.vibracion;
+      vol.value = String(Math.round(p.volumen * 100));
+      vol.disabled = !p.sonido;
+      cont.querySelector('.pref-vol-txt')!.textContent = p.sonido ? `(${vol.value} %)` : '(silenciado)';
+    };
+    if (!soportaVibracion()) cont.querySelector('.pref-vib-txt')!.textContent = 'Este navegador no permite vibración (usa Chrome en Android).';
+    sonido.addEventListener('change', () => { guardarPrefs({ sonido: sonido.checked }); if (sonido.checked) feedback.exito(); });
+    vib.addEventListener('change', () => { guardarPrefs({ vibracion: vib.checked }); if (vib.checked) navigator.vibrate?.(40); });
+    vol.addEventListener('input', () => guardarPrefs({ volumen: Number(vol.value) / 100 }));
+    vol.addEventListener('change', () => feedback.exito()); // muestra del volumen elegido
+    document.addEventListener('feedback-prefs', pintar);
+    pintar();
+  });
+</script>

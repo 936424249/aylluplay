@@ -1,0 +1,182 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+import { APP } from '../lib/config';
+import PreferenciasFeedback from '../components/PreferenciasFeedback.astro';
+import SelectorIdioma from '../components/SelectorIdioma.astro';
+import BotonAccesibilidad from '../components/BotonAccesibilidad.astro';
+---
+<AppLayout titulo="Configuración" activo="configuracion">
+  <div class="mb-6 flex items-center gap-3">
+    <span class="rounded-2xl bg-slate-200 p-3 text-navy-800 dark:bg-white/10 dark:text-white"><Icon name="settings" class="w-7 h-7" /></span>
+    <div><h1 class="text-3xl font-extrabold text-navy-900 dark:text-white">Configuración</h1><p class="text-slate-500 dark:text-slate-400">Administra tu perfil, contraseña y apariencia.</p></div>
+  </div>
+
+  <div class="grid gap-6 xl:grid-cols-2">
+    <section class="card p-6">
+      <h2 class="card-title mb-5"><Icon name="user" class="w-5 h-5 text-brand-500" />Mi perfil</h2>
+      <div class="mb-5 flex items-center gap-4">
+        <span id="p-avatar" class="flex h-16 w-16 items-center justify-center rounded-full bg-brand-100 text-xl font-bold text-brand-700"></span>
+        <div><p id="p-nombre" class="text-lg font-bold"></p><p id="p-rol" class="text-sm text-slate-500"></p></div>
+      </div>
+      <form id="form-perfil" class="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+        <div><label for="nombres" class="label req">Nombres</label><input id="nombres" name="nombres" class="input" data-filtro="letras" maxlength="60" /><p class="field-error" data-error="nombres"></p></div>
+        <div><label for="apellidos" class="label req">Apellidos</label><input id="apellidos" name="apellidos" class="input" data-filtro="letras" maxlength="60" /><p class="field-error" data-error="apellidos"></p></div>
+        <div><label for="dni" class="label">DNI</label><input id="dni" class="input bg-slate-50 dark:bg-white/5" disabled /><p class="hint">El DNI no se puede modificar.</p></div>
+        <div><label for="telefono" class="label req">Celular</label><input id="telefono" name="telefono" class="input" data-filtro="digitos" inputmode="numeric" maxlength="9" /><p class="field-error" data-error="telefono"></p></div>
+        <div class="sm:col-span-2"><label for="email" class="label">Correo electrónico</label><input id="email" class="input bg-slate-50 dark:bg-white/5" disabled /></div>
+        <div class="flex justify-end sm:col-span-2"><button id="btn-perfil" class="btn-primary"><Icon name="save" class="w-4 h-4" />Guardar perfil</button></div>
+      </form>
+    </section>
+
+    <div class="space-y-6">
+      <section class="card p-6">
+        <h2 class="card-title mb-5"><Icon name="lock" class="w-5 h-5 text-brand-500" />Cambiar contraseña</h2>
+        <form id="form-pass" class="space-y-2">
+          <div><label for="actual" class="label req">Contraseña actual</label><input id="actual" name="actual" type="password" class="input" autocomplete="current-password" maxlength="64" /><p class="field-error" data-error="actual"></p></div>
+          <div class="grid gap-x-4 sm:grid-cols-2">
+            <div><label for="nueva" class="label req">Nueva contraseña</label><input id="nueva" name="nueva" type="password" class="input" autocomplete="new-password" maxlength="64" /><p class="field-error" data-error="nueva"></p></div>
+            <div><label for="confirmar" class="label req">Confirmar</label><input id="confirmar" name="confirmar" type="password" class="input" autocomplete="new-password" maxlength="64" /><p class="field-error" data-error="confirmar"></p></div>
+          </div>
+          <div id="medidor"></div>
+          <div class="flex justify-end pt-2"><button id="btn-pass" class="btn-navy"><Icon name="lock" class="w-4 h-4" />Actualizar contraseña</button></div>
+        </form>
+      </section>
+
+      <section class="card p-6">
+        <h2 class="card-title mb-3"><Icon name="contraste" class="w-5 h-5 text-brand-500" /><span data-i18n>Accesibilidad</span></h2>
+        <p class="mb-4 text-sm text-slate-600 dark:text-slate-300" data-i18n>Modo para baja visión, uso solo con teclado o pantalla bajo el sol: fondo blanco, texto negro en negrita, bordes de 2 px y botones grandes.</p>
+        <BotonAccesibilidad class="btn-outline w-full !justify-start" conTexto />
+        <p class="mt-4 mb-2 text-sm font-bold" data-i18n>Atajos de teclado</p>
+        <ul class="space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
+          <li><kbd class="rounded border px-1.5">Alt</kbd> + <kbd class="rounded border px-1.5">C</kbd> · <span data-i18n>Alto contraste</span></li>
+          <li><kbd class="rounded border px-1.5">Ctrl</kbd> + <kbd class="rounded border px-1.5">K</kbd> · <span data-i18n>Buscar</span></li>
+          <li><kbd class="rounded border px-1.5">Tab</kbd> / <kbd class="rounded border px-1.5">Enter</kbd> · <span data-i18n>Moverse y activar botones</span></li>
+          <li><kbd class="rounded border px-1.5">Esc</kbd> · <span data-i18n>Cerrar ventanas</span></li>
+        </ul>
+      </section>
+
+      <section class="card p-6">
+        <h2 class="card-title mb-5"><Icon name="map" class="w-5 h-5 text-brand-500" /><span data-i18n>Formatos regionales</span></h2>
+        <div class="grid gap-4 sm:grid-cols-2">
+          <div><p class="label">Idioma / Simi</p><SelectorIdioma class="!w-full" /></div>
+          <div>
+            <label for="formato-hora" class="label" data-i18n>Formato de hora</label>
+            <select id="formato-hora" class="input">
+              <option value="24" data-i18n>24 horas</option>
+              <option value="12" data-i18n>12 horas (a. m. / p. m.)</option>
+            </select>
+          </div>
+        </div>
+        <dl class="mt-5 grid grid-cols-3 gap-3 text-center">
+          <div class="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><dt class="text-xs text-slate-500" data-i18n>Fecha</dt><dd id="ej-fecha" class="mt-1 font-bold"></dd><dd class="text-[11px] text-slate-400">DD/MM/AAAA</dd></div>
+          <div class="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><dt class="text-xs text-slate-500" data-i18n>Hora</dt><dd id="ej-hora" class="mt-1 font-bold"></dd><dd id="ej-hora-f" class="text-[11px] text-slate-400"></dd></div>
+          <div class="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><dt class="text-xs text-slate-500" data-i18n>Moneda</dt><dd id="ej-moneda" class="mt-1 font-bold"></dd><dd class="text-[11px] text-slate-400">PEN</dd></div>
+        </dl>
+      </section>
+
+      <section class="card p-6">
+        <h2 class="card-title mb-5"><Icon name="sun" class="w-5 h-5 text-brand-500" />Apariencia</h2>
+        <div class="grid grid-cols-3 gap-3" role="radiogroup" aria-label="Tema">
+          <button class="tema-op flex flex-col items-center gap-2 rounded-xl border-2 p-4 text-sm font-semibold" data-tema="claro"><span class="flex h-12 w-full items-center justify-center rounded-lg bg-slate-100 text-amber-500"><Icon name="sun" /></span>Claro</button>
+          <button class="tema-op flex flex-col items-center gap-2 rounded-xl border-2 p-4 text-sm font-semibold" data-tema="oscuro"><span class="flex h-12 w-full items-center justify-center rounded-lg bg-navy-900 text-slate-200"><Icon name="moon" /></span>Oscuro</button>
+          <button class="tema-op flex flex-col items-center gap-2 rounded-xl border-2 p-4 text-sm font-semibold" data-tema="sistema"><span class="flex h-12 w-full items-center justify-center rounded-lg bg-gradient-to-r from-slate-100 to-navy-900 text-brand-500"><Icon name="settings" /></span>Sistema</button>
+        </div>
+      </section>
+
+      <section class="card p-6">
+        <h2 class="card-title mb-5"><Icon name="bell" class="w-5 h-5 text-brand-500" />Sonido y vibración</h2>
+        <PreferenciasFeedback />
+        <a href="/laboratorio" class="btn-outline btn-sm mt-4"><Icon name="sliders" class="w-4 h-4" />Probar las firmas en el laboratorio</a>
+      </section>
+
+      <section class="card p-6">
+        <h2 class="card-title mb-2"><Icon name="info" class="w-5 h-5 text-brand-500" />Acerca de {APP.nombre}</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-300">{APP.lema}. Nombre inspirado en <em>{APP.significado}</em>.</p>
+        <div class="mt-4 flex flex-wrap gap-2">
+          <button id="limpiar-local" class="btn-outline btn-sm"><Icon name="refresh" class="w-4 h-4" />Borrar favoritos y preferencias locales</button>
+          <button id="salir" class="btn-outline btn-sm !text-rose-600"><Icon name="logout" class="w-4 h-4" />Cerrar sesión</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</AppLayout>
+
+<script>
+  import { api, sesion, ApiError, type Usuario } from '../lib/api';
+  import { fijarTema, temaActual, type Tema } from '../lib/tema';
+  import { $, $$, toast, conCarga, iniciales, confirmar, fecha, hora, moneda, hoyISO, formatoHora, fijarFormatoHora, type FormatoHora } from '../lib/ui';
+
+  // Formatos regionales: vista previa en vivo
+  const selHora = $<HTMLSelectElement>('#formato-hora');
+  const pintarFormatos = () => {
+    $('#ej-fecha').textContent = fecha(hoyISO());
+    $('#ej-hora').textContent = hora('18:30');
+    $('#ej-hora-f').textContent = formatoHora() === '24' ? '24 h' : '12 h';
+    $('#ej-moneda').textContent = moneda(1250.5);
+  };
+  selHora.value = formatoHora();
+  selHora.addEventListener('change', () => { fijarFormatoHora(selHora.value as FormatoHora); pintarFormatos(); toast('Formato de hora actualizado', 'info'); });
+  pintarFormatos();
+  import { Validador, R, medidorPassword } from '../lib/validacion';
+
+  function pintarUsuario(u: Usuario) {
+    $('#p-avatar').textContent = iniciales(`${u.nombres} ${u.apellidos}`);
+    $('#p-nombre').textContent = `${u.nombres} ${u.apellidos}`;
+    $('#p-rol').textContent = u.rol === 'admin' ? 'Administrador' : 'Organizador';
+    for (const k of ['nombres', 'apellidos', 'dni', 'telefono', 'email'] as const) $<HTMLInputElement>(`#${k}`).value = u[k];
+  }
+  api<Usuario>('/auth/me').then((u) => { sesion.actualizarUsuario(u); pintarUsuario(u); }).catch((e) => toast(e.message, 'error'));
+
+  const fp = $<HTMLFormElement>('#form-perfil');
+  const vp = new Validador(fp, {
+    nombres: [R.requerido('Ingresa tus nombres'), R.min(2), R.soloLetras('El nombre')],
+    apellidos: [R.requerido('Ingresa tus apellidos'), R.min(2), R.soloLetras('El apellido')],
+    telefono: [R.requerido('Ingresa tu celular'), R.telefono()],
+  });
+  fp.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!vp.validarTodo()) return;
+    await conCarga($<HTMLButtonElement>('#btn-perfil'), async () => {
+      try {
+        const u = await api<Usuario>('/auth/perfil', { method: 'PUT', body: Object.fromEntries(new FormData(fp)) });
+        sesion.actualizarUsuario(u);
+        pintarUsuario(u);
+        $('#u-nombre').textContent = `${u.nombres.split(' ')[0]} ${u.apellidos.split(' ')[0]}`;
+        toast('Perfil actualizado');
+      } catch (err) { if (err instanceof ApiError) vp.errores(err.errores); toast((err as Error).message, 'error'); }
+    });
+  });
+
+  const fw = $<HTMLFormElement>('#form-pass');
+  const vw = new Validador(fw, {
+    actual: [R.requerido('Ingresa tu contraseña actual')],
+    nueva: [R.requerido('Ingresa la nueva contraseña'), R.password(), (v, f) => (v && v === (f.actual as HTMLInputElement).value ? 'Debe ser distinta a la actual' : null)],
+    confirmar: [R.requerido('Confirma la contraseña'), R.igualA('nueva', 'Las contraseñas no coinciden')],
+  });
+  medidorPassword($<HTMLInputElement>('#nueva'), $('#medidor'));
+  fw.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!vw.validarTodo()) return;
+    await conCarga($<HTMLButtonElement>('#btn-pass'), async () => {
+      try {
+        await api('/auth/password', { method: 'PUT', body: Object.fromEntries(new FormData(fw)) });
+        fw.reset(); vw.limpiar(); $('#nueva').dispatchEvent(new Event('input'));
+        toast('Contraseña actualizada');
+      } catch (err) { if (err instanceof ApiError) vw.errores(err.errores); toast((err as Error).message, 'error'); }
+    });
+  });
+
+  const pintarTema = () => $$('.tema-op').forEach((b) => (b.className = `tema-op flex flex-col items-center gap-2 rounded-xl border-2 p-4 text-sm font-semibold transition ${b.dataset.tema === temaActual() ? 'border-brand-500 bg-brand-50 dark:bg-brand-500/10' : 'border-slate-200 dark:border-white/10'}`));
+  $$('.tema-op').forEach((b) => b.addEventListener('click', () => { fijarTema(b.dataset.tema as Tema); pintarTema(); toast(`Tema ${b.dataset.tema} aplicado`, 'info'); }));
+  document.addEventListener('tema-cambiado', pintarTema);
+  pintarTema();
+
+  $('#limpiar-local').addEventListener('click', async () => {
+    if (!(await confirmar({ titulo: 'Borrar datos locales', mensaje: 'Se quitarán tus favoritos, el correo recordado y la preferencia de tema de este navegador.' }))) return;
+    ['ap_favs', 'ap_recordar', 'ap_tema', 'ap_notif_vistas', 'ap_feedback', 'ap_hora'].forEach((k) => localStorage.removeItem(k));
+    fijarTema('sistema'); pintarTema();
+    toast('Preferencias locales borradas');
+  });
+  $('#salir').addEventListener('click', () => sesion.cerrar());
+</script>

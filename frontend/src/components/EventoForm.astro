@@ -1,0 +1,438 @@
+---
+import Icon from './Icon.astro';
+import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
+interface Props { modo: 'crear' | 'editar' }
+const { modo } = Astro.props;
+const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
+---
+<!-- Encabezado -->
+<section class="relative mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-navy-900">
+  <div class="relative flex items-center gap-4">
+    <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-brand-100 text-brand-600 dark:bg-brand-500/15"><Icon name={modo === 'crear' ? 'calendarPlus' : 'edit'} class="w-8 h-8" /></span>
+    <div>
+      <h1 class="text-3xl font-extrabold text-navy-900 dark:text-white">{modo === 'crear' ? 'Crear evento' : 'Editar evento'}</h1>
+      <p class="text-slate-500 dark:text-slate-400">{modo === 'crear' ? 'Registra y configura un nuevo evento deportivo o comunitario' : 'Modifica la información del evento (solo administrador)'}</p>
+    </div>
+  </div>
+</section>
+
+<!-- Pasos -->
+<ol id="pasos" class="mb-6 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
+  {pasos.map((p, i) => (
+    <li class="flex items-center gap-2 sm:gap-3">
+      <button type="button" class="paso flex items-center gap-2 rounded-full py-1 pr-4 pl-1 text-sm font-semibold text-slate-600 transition dark:text-slate-300" data-paso={i}>
+        <span class="num flex h-9 w-9 items-center justify-center rounded-full border-2 border-slate-300 text-sm font-bold dark:border-white/20">{i + 1}</span>{p}
+      </button>
+      {i < pasos.length - 1 && <span class="hidden h-px w-10 bg-slate-300 sm:block lg:w-20 dark:bg-white/15"></span>}
+    </li>
+  ))}
+</ol>
+
+<div id="cargando" class={modo === 'editar' ? 'skeleton h-96' : 'hidden'}></div>
+
+<div id="envoltura-form" class:list={[{ hidden: modo === 'editar' }]}>
+<form id="form-evento" class="grid gap-6 xl:grid-cols-[1fr_380px]" data-modo={modo}>
+  <div class="space-y-6">
+    <!-- 1. Información -->
+    <section id="sec-0" class="card scroll-mt-24 p-6">
+      <h2 class="card-title mb-5"><Icon name="info" class="w-5 h-5 text-brand-500" />Información del evento</h2>
+      <div class="grid gap-5 lg:grid-cols-[1fr_280px]">
+        <div class="space-y-4">
+          <div>
+            <label for="nombre" class="label req">Nombre del evento</label>
+            <div class="relative">
+              <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="trophy" class="w-4.5 h-4.5" /></span>
+              <input id="nombre" name="nombre" class="input pl-10" maxlength="100" placeholder="Ej. Campeonato Comunal Fútbol 11" />
+            </div>
+            <p class="field-error" data-error="nombre"></p>
+          </div>
+          <div>
+            <label for="tipo" class="label req">Tipo de evento</label>
+            <select id="tipo" name="tipo" class="input">
+              <option value="">Selecciona un tipo</option>
+              {Object.entries(TIPOS).map(([k, t]) => <option value={k}>{t.label}</option>)}
+            </select>
+            <p class="field-error" data-error="tipo"></p>
+          </div>
+          <div>
+            <label for="descripcion" class="label req">Descripción</label>
+            <textarea id="descripcion" name="descripcion" rows="4" maxlength="500" class="input resize-y" placeholder="Describe el objetivo, a quién va dirigido y qué actividades incluye..."></textarea>
+            <div class="flex justify-between"><p class="field-error" data-error="descripcion"></p><span id="desc-cont" class="mt-1 text-xs text-slate-400">0 / 500</span></div>
+          </div>
+        </div>
+        <div>
+          <p class="label">Imagen del evento</p>
+          <div id="img-preview" class="relative mb-3 hidden overflow-hidden rounded-xl">
+            <img alt="Vista previa de la imagen" class="h-40 w-full object-cover" />
+            <button type="button" id="quitar-img" class="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-700 shadow hover:text-rose-600" aria-label="Quitar imagen"><Icon name="x" class="w-4 h-4" /></button>
+          </div>
+          <label id="zona-img" class="flex cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 p-5 text-center transition hover:border-brand-400 hover:bg-brand-50/50 dark:border-white/15 dark:hover:bg-brand-500/5">
+            <span class="text-navy-600 dark:text-slate-300"><Icon name="upload" class="w-7 h-7" /></span>
+            <span class="text-sm font-bold text-navy-900 dark:text-white">Subir imagen</span>
+            <span class="text-xs text-slate-500">JPG, PNG o WEBP (máx. 5 MB)</span>
+            <input id="imagen" name="imagen" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" />
+          </label>
+          <p class="field-error" data-error="imagen"></p>
+        </div>
+      </div>
+    </section>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+      <!-- 2. Fecha y lugar -->
+      <section id="sec-1" class="card scroll-mt-24 p-6">
+        <h2 class="card-title mb-5"><Icon name="mapPin" class="w-5 h-5 text-brand-500" />Fecha y lugar</h2>
+        <div class="grid grid-cols-2 gap-x-4 gap-y-3">
+          <div>
+            <label for="fecha_inicio" class="label req">Fecha de inicio</label>
+            <input id="fecha_inicio" name="fecha_inicio" type="date" class="input" />
+            <p class="field-error" data-error="fecha_inicio"></p>
+          </div>
+          <div>
+            <label for="fecha_fin" class="label req">Fecha de fin</label>
+            <input id="fecha_fin" name="fecha_fin" type="date" class="input" />
+            <p class="field-error" data-error="fecha_fin"></p>
+          </div>
+          <div>
+            <label for="hora_inicio" class="label req">Hora de inicio</label>
+            <input id="hora_inicio" name="hora_inicio" type="time" class="input" />
+            <p class="field-error" data-error="hora_inicio"></p>
+          </div>
+          <div>
+            <label for="hora_fin" class="label req">Hora de fin</label>
+            <input id="hora_fin" name="hora_fin" type="time" class="input" />
+            <p class="field-error" data-error="hora_fin"></p>
+          </div>
+          <div class="col-span-2">
+            <label for="lugar" class="label req">Lugar del evento</label>
+            <div class="flex gap-2">
+              <input id="lugar" name="lugar" class="input" maxlength="150" placeholder="Ej. Campo Deportivo Comunal – Tamburco" />
+              <button type="button" id="btn-mapa" class="btn-outline !px-3" title="Buscar en el mapa" aria-label="Buscar lugar en el mapa"><Icon name="map" class="w-5 h-5" /></button>
+            </div>
+            <p class="field-error" data-error="lugar"></p>
+          </div>
+        </div>
+      </section>
+
+      <!-- 3. Participantes y capacidad -->
+      <section id="sec-2" class="card scroll-mt-24 p-6">
+        <h2 class="card-title mb-5"><Icon name="users" class="w-5 h-5 text-brand-500" />Participantes y capacidad</h2>
+        <div class="space-y-3">
+          <div>
+            <label for="capacidad" class="label req">Capacidad total</label>
+            <div class="flex gap-2">
+              <input id="capacidad" name="capacidad" class="input" data-filtro="digitos" inputmode="numeric" maxlength="5" placeholder="Ej. 16" />
+              <select name="unidad_capacidad" id="unidad_capacidad" class="input !w-36" aria-label="Unidad de capacidad">
+                <option value="personas">personas</option>
+                <option value="equipos">equipos</option>
+              </select>
+            </div>
+            <p class="field-error" data-error="capacidad"></p>
+          </div>
+          <div>
+            <label for="cierre_inscripciones" class="label">Cierre de inscripciones</label>
+            <input id="cierre_inscripciones" name="cierre_inscripciones" type="date" class="input" />
+            <p class="hint flex items-center gap-1"><Icon name="info" class="w-3.5 h-3.5" />Hasta esta fecha podrán registrarse los participantes.</p>
+            <p class="field-error" data-error="cierre_inscripciones"></p>
+          </div>
+          <div class="solo-admin">
+            <label for="estado" class="label">Estado del evento</label>
+            <select id="estado" name="estado" class="input">
+              {Object.entries(ESTADOS_EVENTO).map(([k, e]) => <option value={k}>{e.label}</option>)}
+            </select>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. Contacto -->
+      <section id="sec-3" class="card scroll-mt-24 p-6">
+        <h2 class="card-title mb-5"><Icon name="user" class="w-5 h-5 text-brand-500" />Contacto del organizador</h2>
+        <div class="space-y-3">
+          <div>
+            <label for="contacto_nombre" class="label req">Nombre</label>
+            <input id="contacto_nombre" name="contacto_nombre" class="input" data-filtro="letras" maxlength="120" />
+            <p class="field-error" data-error="contacto_nombre"></p>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="contacto_telefono" class="label req">Teléfono</label>
+              <input id="contacto_telefono" name="contacto_telefono" class="input" data-filtro="digitos" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" />
+              <p class="field-error" data-error="contacto_telefono"></p>
+            </div>
+            <div>
+              <label for="contacto_email" class="label req">Correo electrónico</label>
+              <input id="contacto_email" name="contacto_email" type="email" class="input" maxlength="120" />
+              <p class="field-error" data-error="contacto_email"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Opciones -->
+      <section class="card p-6">
+        <h2 class="card-title mb-5"><Icon name="settings" class="w-5 h-5 text-brand-500" />Opciones adicionales</h2>
+        <div class="space-y-4">
+          <label class="flex cursor-pointer items-center gap-4">
+            <span class="text-brand-500"><Icon name="users" /></span>
+            <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white">Registro público</b><span class="text-xs text-slate-500 dark:text-slate-400">Permite que cualquier usuario inscriba equipos o personas.</span></span>
+            <input type="checkbox" name="registro_publico" class="peer sr-only" checked /><span class="switch"></span>
+          </label>
+          <label class="flex cursor-pointer items-center gap-4">
+            <span class="text-brand-500"><Icon name="bell" /></span>
+            <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white">Enviar notificaciones</b><span class="text-xs text-slate-500 dark:text-slate-400">Avisar dentro del sistema sobre actualizaciones.</span></span>
+            <input type="checkbox" name="notificaciones" class="peer sr-only" checked /><span class="switch"></span>
+          </label>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Vista previa -->
+  <aside class="xl:sticky xl:top-24 xl:self-start">
+    <div class="card overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4">
+        <h2 class="card-title"><Icon name="eye" class="w-5 h-5 text-navy-600 dark:text-slate-300" />Vista previa del evento</h2>
+        <span id="pv-estado" class="badge bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300">Borrador</span>
+      </div>
+      <div class="px-5"><div id="pv-img" class="relative overflow-hidden rounded-xl"></div></div>
+      <div class="p-5">
+        <h3 id="pv-nombre" class="text-2xl leading-tight font-extrabold text-navy-900 dark:text-white">Nombre del evento</h3>
+        <p id="pv-desc" class="mt-2 text-sm whitespace-pre-line text-slate-600 dark:text-slate-300">La descripción aparecerá aquí.</p>
+        <ul class="mt-4 space-y-2.5 text-sm text-slate-700 dark:text-slate-200">
+          <li class="flex gap-2.5"><span class="text-slate-400"><Icon name="calendar" class="w-4.5 h-4.5" /></span><span id="pv-fecha">—</span></li>
+          <li class="flex gap-2.5"><span class="text-slate-400"><Icon name="clock" class="w-4.5 h-4.5" /></span><span id="pv-hora">—</span></li>
+          <li class="flex gap-2.5"><span class="text-slate-400"><Icon name="mapPin" class="w-4.5 h-4.5" /></span><span id="pv-lugar">—</span></li>
+          <li class="flex gap-2.5"><span class="text-slate-400"><Icon name="users" class="w-4.5 h-4.5" /></span><span id="pv-cap">—</span></li>
+          <li class="flex gap-2.5"><span class="text-slate-400"><Icon name="calendarPlus" class="w-4.5 h-4.5" /></span><span id="pv-cierre">—</span></li>
+        </ul>
+        <div class="mt-4 flex items-center gap-3 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+          <span class="text-slate-400"><Icon name="user" /></span>
+          <div class="flex-1 text-sm"><span class="block text-xs text-slate-500">Organiza:</span><b id="pv-org" class="text-navy-900 dark:text-white">—</b></div>
+          <span class="text-slate-400"><Icon name="phone" class="w-4.5 h-4.5" /></span>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Barra de acciones -->
+  <div class="card sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 p-4 xl:col-span-2">
+    <p id="msg-form" class="mr-auto text-sm text-slate-500 dark:text-slate-400">Los campos con <span class="text-rose-500">*</span> son obligatorios.</p>
+    {modo === 'crear' ? (
+      <>
+        <button type="submit" data-accion="borrador" class="btn-outline !px-6 !py-3"><Icon name="save" class="w-5 h-5" />Guardar borrador</button>
+        <button type="submit" data-accion="publicado" class="btn-primary !px-8 !py-3 text-base"><Icon name="send" class="w-5 h-5" />Publicar evento</button>
+      </>
+    ) : (
+      <>
+        <a href="/eventos" class="btn-outline !py-3">Cancelar</a>
+        <button type="button" id="btn-eliminar" class="btn-outline !py-3 !text-rose-600 hover:!border-rose-400"><Icon name="trash" class="w-5 h-5" />Eliminar</button>
+        <button type="submit" data-accion="guardar" class="btn-primary !px-8 !py-3 text-base"><Icon name="save" class="w-5 h-5" />Guardar cambios</button>
+      </>
+    )}
+  </div>
+</form>
+</div>
+
+<script>
+  import { api, sesion, ApiError, imagenUrl } from '../lib/api';
+  import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
+  import { icon } from '../lib/icons';
+  import { $, $$, esc, toast, confirmar, conCarga, qs, hoyISO, rangoFechas, hora, fecha, portada } from '../lib/ui';
+  import { Validador, R, type Regla } from '../lib/validacion';
+  import type { Evento } from '../lib/eventos';
+
+  const form = $<HTMLFormElement>('#form-evento');
+  const modo = form.dataset.modo as 'crear' | 'editar';
+  const id = qs('id');
+  const f = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+  let imagenExistente: string | null = null;
+  let quitarImagen = false;
+  let cambios = false;
+
+  // Reglas cruzadas
+  const finNoAntes: Regla = (v) => (v && f('fecha_inicio').value && v < f('fecha_inicio').value ? 'La fecha de fin no puede ser anterior a la de inicio' : null);
+  const horaFinValida: Regla = (v) =>
+    v && f('hora_inicio').value && f('fecha_inicio').value === f('fecha_fin').value && v <= f('hora_inicio').value ? 'La hora de fin debe ser posterior a la de inicio' : null;
+  const cierreValido: Regla = (v) => (v && f('fecha_inicio').value && v > f('fecha_inicio').value ? 'Debe ser antes o el mismo día del inicio del evento' : null);
+
+  const v = new Validador(form, {
+    nombre: [R.requerido('Ingresa el nombre del evento'), R.min(3), R.max(100)],
+    tipo: [R.requerido('Selecciona el tipo de evento')],
+    descripcion: [R.requerido('Agrega una descripción'), R.min(10, 'La descripción debe tener al menos 10 caracteres'), R.max(500)],
+    fecha_inicio: [R.requerido('Selecciona la fecha de inicio'), ...(modo === 'crear' ? [R.fechaNoPasada('La fecha no puede ser anterior a hoy')] : [])],
+    fecha_fin: [R.requerido('Selecciona la fecha de fin'), finNoAntes],
+    hora_inicio: [R.requerido('Indica la hora de inicio')],
+    hora_fin: [R.requerido('Indica la hora de fin'), horaFinValida],
+    lugar: [R.requerido('Indica el lugar del evento'), R.min(3)],
+    capacidad: [R.requerido('Indica la capacidad'), R.entero(1, 10000)],
+    cierre_inscripciones: [cierreValido, ...(modo === 'crear' ? [R.fechaNoPasada('El cierre no puede ser una fecha pasada')] : [])],
+    contacto_nombre: [R.requerido('Ingresa el nombre de contacto'), R.min(3), R.soloLetras('El nombre')],
+    contacto_telefono: [R.requerido('Ingresa un teléfono'), R.telefono()],
+    contacto_email: [R.requerido('Ingresa un correo'), R.email()],
+  });
+
+  // Mínimos de fecha en los selectores
+  if (modo === 'crear') ['fecha_inicio', 'fecha_fin', 'cierre_inscripciones'].forEach((n) => (f(n).min = hoyISO()));
+  f('fecha_inicio').addEventListener('change', () => {
+    f('fecha_fin').min = f('fecha_inicio').value;
+    if (!f('fecha_fin').value || f('fecha_fin').value < f('fecha_inicio').value) f('fecha_fin').value = f('fecha_inicio').value;
+    f('cierre_inscripciones').max = f('fecha_inicio').value;
+    ['fecha_fin', 'hora_fin', 'cierre_inscripciones'].forEach((n) => v.tocados.has(n) && v.validarCampo(n));
+  });
+  ['hora_inicio', 'fecha_fin'].forEach((n) => f(n).addEventListener('change', () => v.tocados.has('hora_fin') && v.validarCampo('hora_fin')));
+  f('tipo').addEventListener('change', () => {
+    if (f('tipo').value === 'deportivo' && !f('capacidad').value) f('unidad_capacidad').value = 'equipos';
+  });
+
+  // Contador de descripción
+  f('descripcion').addEventListener('input', () => ($('#desc-cont').textContent = `${f('descripcion').value.length} / 500`));
+
+  // Imagen
+  const inputImg = f('imagen') as HTMLInputElement;
+  function mostrarImagen(src: string | null) {
+    $('#img-preview').classList.toggle('hidden', !src);
+    if (src) $<HTMLImageElement>('#img-preview img').src = src;
+    actualizarPreview();
+  }
+  inputImg.addEventListener('change', () => {
+    const file = inputImg.files?.[0];
+    v.mostrar('imagen', null);
+    if (!file) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) { inputImg.value = ''; return v.mostrar('imagen', 'Formato no permitido. Usa JPG, PNG o WEBP'); }
+    if (file.size > 5 * 1024 * 1024) { inputImg.value = ''; return v.mostrar('imagen', `La imagen pesa ${(file.size / 1048576).toFixed(1)} MB; el máximo es 5 MB`); }
+    quitarImagen = false;
+    mostrarImagen(URL.createObjectURL(file));
+  });
+  $('#quitar-img').addEventListener('click', () => {
+    inputImg.value = '';
+    if (imagenExistente) quitarImagen = true;
+    imagenExistente = null;
+    mostrarImagen(null);
+  });
+
+  $('#btn-mapa').addEventListener('click', () => {
+    const l = f('lugar').value.trim();
+    if (!l) return v.mostrar('lugar', 'Escribe primero el lugar para buscarlo en el mapa');
+    window.open(`https://www.google.com/maps/search/${encodeURIComponent(l)}`, '_blank', 'noopener');
+  });
+
+  // Vista previa en vivo
+  function actualizarPreview() {
+    const tipo = f('tipo').value;
+    const src = $('#img-preview').classList.contains('hidden') ? null : $<HTMLImageElement>('#img-preview img').src;
+    $('#pv-img').innerHTML = (src ? `<img src="${esc(src)}" class="h-44 w-full object-cover" alt="" />` : portada(tipo || 'deportivo', 'h-44 rounded-xl'))
+      + (tipo ? `<span class="badge absolute bottom-3 left-3 bg-emerald-700 text-white" style="background:${TIPOS[tipo].color}">${icon(TIPOS[tipo].icon, 'w-3.5 h-3.5')}${TIPOS[tipo].label}</span>` : '');
+    $('#pv-nombre').textContent = f('nombre').value.trim() || 'Nombre del evento';
+    $('#pv-desc').textContent = f('descripcion').value.trim() || 'La descripción aparecerá aquí.';
+    const fi = f('fecha_inicio').value, ff = f('fecha_fin').value || fi;
+    $('#pv-fecha').textContent = fi ? rangoFechas(fi, ff) : 'Fecha por definir';
+    $('#pv-hora').textContent = f('hora_inicio').value ? `${hora(f('hora_inicio').value)} – ${hora(f('hora_fin').value) || '...'}` : 'Horario por definir';
+    $('#pv-lugar').textContent = f('lugar').value.trim() || 'Lugar por definir';
+    $('#pv-cap').textContent = f('capacidad').value ? `Capacidad: ${f('capacidad').value} ${f('unidad_capacidad').value}` : 'Capacidad por definir';
+    $('#pv-cierre').textContent = f('cierre_inscripciones').value ? `Inscripciones hasta: ${fecha(f('cierre_inscripciones').value, true)}` : 'Inscripciones abiertas';
+    $('#pv-org').textContent = f('contacto_nombre').value.trim() || '—';
+    if (modo === 'editar') {
+      const e = ESTADOS_EVENTO[f('estado').value];
+      $('#pv-estado').className = `badge ${e.cls}`;
+      $('#pv-estado').textContent = e.label;
+    }
+    actualizarPasos();
+  }
+
+  // Pasos: se marcan como completos cuando sus campos son válidos
+  const camposPaso = [['nombre', 'tipo', 'descripcion'], ['fecha_inicio', 'fecha_fin', 'hora_inicio', 'hora_fin', 'lugar'], ['capacidad'], ['contacto_nombre', 'contacto_telefono', 'contacto_email']];
+  function actualizarPasos() {
+    let actualMarcado = false;
+    $$('.paso').forEach((b, i) => {
+      const completo = camposPaso[i].every((n) => (v.reglas[n] ?? []).every((r) => !r(v.valor(n), form)));
+      const num = b.querySelector('.num')!;
+      const esActual = !completo && !actualMarcado;
+      if (esActual) actualMarcado = true;
+      b.className = `paso flex items-center gap-2 rounded-full py-1 pr-4 pl-1 text-sm font-semibold transition ${esActual ? 'bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300' : 'text-slate-600 dark:text-slate-300'}`;
+      num.className = `num flex h-9 w-9 items-center justify-center rounded-full border-2 text-sm font-bold ${completo ? 'border-emerald-500 bg-emerald-500 text-white' : esActual ? 'border-brand-500 bg-brand-500 text-white' : 'border-slate-300 dark:border-white/20'}`;
+      num.innerHTML = completo ? icon('check', 'w-4 h-4') : String(i + 1);
+    });
+  }
+  $$('.paso').forEach((b) => b.addEventListener('click', () => {
+    const i = Number(b.dataset.paso);
+    document.getElementById(`sec-${i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
+
+  form.addEventListener('input', () => { cambios = true; actualizarPreview(); });
+  form.addEventListener('change', () => { cambios = true; actualizarPreview(); });
+  window.addEventListener('beforeunload', (e) => { if (cambios) e.preventDefault(); });
+
+  // Cargar datos
+  async function iniciar() {
+    if (modo === 'crear') {
+      const u = sesion.usuario()!;
+      f('contacto_nombre').value = `${u.nombres} ${u.apellidos}`;
+      f('contacto_telefono').value = u.telefono;
+      f('contacto_email').value = u.email;
+      f('estado').value = 'publicado';
+      actualizarPreview();
+      return;
+    }
+    if (!id) { toast('Evento no especificado', 'error'); location.href = '/eventos'; return; }
+    try {
+      const e = await api<Evento>(`/eventos/${id}`);
+      for (const k of ['nombre', 'tipo', 'descripcion', 'fecha_inicio', 'fecha_fin', 'lugar', 'capacidad', 'unidad_capacidad', 'estado', 'contacto_nombre', 'contacto_telefono', 'contacto_email'] as const)
+        f(k).value = String(e[k] ?? '');
+      f('hora_inicio').value = e.hora_inicio.slice(0, 5);
+      f('hora_fin').value = e.hora_fin.slice(0, 5);
+      f('cierre_inscripciones').value = e.cierre_inscripciones ?? '';
+      f('registro_publico').checked = !!e.registro_publico;
+      f('notificaciones').checked = !!e.notificaciones;
+      $('#desc-cont').textContent = `${e.descripcion.length} / 500`;
+      imagenExistente = e.imagen;
+      mostrarImagen(imagenUrl(e.imagen));
+      document.title = `Editar: ${e.nombre}`;
+      $('#cargando').classList.add('hidden');
+      $('#envoltura-form').classList.remove('hidden');
+    } catch (err) {
+      toast((err as Error).message, 'error');
+      setTimeout(() => (location.href = '/eventos'), 1200);
+    }
+  }
+
+  // Enviar
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = (e as SubmitEvent).submitter as HTMLButtonElement;
+    const accion = btn?.dataset.accion ?? 'publicado';
+    if (!v.validarTodo()) {
+      $('#msg-form').innerHTML = `<span class="font-semibold text-rose-600 dark:text-rose-400">Revisa los campos marcados en rojo.</span>`;
+      actualizarPasos();
+      return;
+    }
+    const fd = new FormData(form);
+    fd.set('registro_publico', String(f('registro_publico').checked));
+    fd.set('notificaciones', String(f('notificaciones').checked));
+    if (!inputImg.files?.length) fd.delete('imagen');
+    if (modo === 'crear') fd.set('estado', accion);
+    if (quitarImagen) fd.set('quitar_imagen', 'true');
+
+    await conCarga(btn, async () => {
+      try {
+        const ev = await api<Evento>(modo === 'crear' ? '/eventos' : `/eventos/${id}`, { method: modo === 'crear' ? 'POST' : 'PUT', body: fd });
+        cambios = false;
+        sessionStorage.setItem('ap_flash', modo === 'crear' ? (accion === 'borrador' ? 'Borrador guardado correctamente' : '¡Evento publicado con éxito!') : 'Cambios guardados');
+        location.href = `/eventos/detalle?id=${ev.id}`;
+      } catch (err) {
+        if (err instanceof ApiError && Object.keys(err.errores).length) { v.errores(err.errores); toast('Revisa los datos del formulario', 'error'); }
+        else toast((err as Error).message, 'error');
+      }
+    });
+  });
+
+  $('#btn-eliminar')?.addEventListener('click', async () => {
+    if (!(await confirmar({ titulo: 'Eliminar evento', mensaje: `Se eliminará "${f('nombre').value}" junto con sus participantes, equipos y partidos.`, boton: 'Sí, eliminar', peligro: true }))) return;
+    try {
+      await api(`/eventos/${id}`, { method: 'DELETE' });
+      cambios = false;
+      sessionStorage.setItem('ap_flash', 'Evento eliminado');
+      location.href = '/eventos';
+    } catch (err) { toast((err as Error).message, 'error'); }
+  });
+
+  iniciar();
+</script>

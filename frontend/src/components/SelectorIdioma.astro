@@ -1,0 +1,8 @@
+---
+interface Props { class?: string }
+const { class: cls = '' } = Astro.props;
+---
+<select data-idioma class={`input !w-auto !rounded-xl !py-1.5 !pr-8 !text-sm font-semibold ${cls}`} aria-label="Idioma / Simi" title="Idioma / Simi">
+  <option value="es">ES · Español</option>
+  <option value="qu">QU · Runasimi</option>
+</select>

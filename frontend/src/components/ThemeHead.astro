@@ -1,0 +1,12 @@
+---
+// Se ejecuta antes de pintar para evitar el "parpadeo" de tema
+---
+<script is:inline>
+  (function () {
+    var t = localStorage.getItem('ap_tema') || 'sistema';
+    var ac = localStorage.getItem('ap_alto_contraste') === '1';
+    document.documentElement.classList.toggle('alto-contraste', ac);
+    var dark = !ac && (t === 'oscuro' || (t === 'sistema' && window.matchMedia('(prefers-color-scheme: dark)').matches));
+    document.documentElement.classList.toggle('dark', dark);
+  })();
+</script>

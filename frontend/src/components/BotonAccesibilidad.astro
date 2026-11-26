@@ -1,0 +1,10 @@
+---
+// Botón del modo Alto Contraste Externo (también se activa con Alt + C)
+import Icon from './Icon.astro';
+interface Props { class?: string; conTexto?: boolean }
+const { class: cls = 'btn-ghost', conTexto = false } = Astro.props;
+---
+<button type="button" class={cls} data-alto-contraste aria-pressed="false" title="Alto contraste (Alt + C)" aria-label="Alto contraste (Alt + C)">
+  <Icon name="contraste" />
+  {conTexto && <span data-i18n>Alto contraste</span>}
+</button>

@@ -1,0 +1,482 @@
+---
+// =====================================================================
+//  Laboratorio de retroalimentación multimodal
+//  Actividad práctica 14: Matriz de firmas + prueba de discriminación a ciegas
+// =====================================================================
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+import PreferenciasFeedback from '../components/PreferenciasFeedback.astro';
+import { FIRMAS, type Estado } from '../lib/feedback';
+
+const estados: Estado[] = ['exito', 'error', 'cancelacion', 'progreso'];
+const estilo: Record<Estado, { borde: string; fondo: string; texto: string }> = {
+  exito: { borde: 'border-emerald-500', fondo: 'bg-emerald-100 dark:bg-emerald-500/15', texto: 'text-emerald-700 dark:text-emerald-300' },
+  error: { borde: 'border-rose-500', fondo: 'bg-rose-100 dark:bg-rose-500/15', texto: 'text-rose-700 dark:text-rose-300' },
+  cancelacion: { borde: 'border-slate-400', fondo: 'bg-slate-200 dark:bg-white/10', texto: 'text-slate-700 dark:text-slate-200' },
+  progreso: { borde: 'border-blue-500', fondo: 'bg-blue-100 dark:bg-blue-500/15', texto: 'text-blue-700 dark:text-blue-300' },
+};
+---
+<AppLayout titulo="Laboratorio multimodal" activo="laboratorio">
+  <div class="mb-6 flex flex-wrap items-center gap-4">
+    <span class="rounded-2xl bg-brand-100 p-3 text-brand-600 dark:bg-brand-500/15"><Icon name="bell" class="w-7 h-7" /></span>
+    <div class="flex-1">
+      <h1 class="text-3xl font-extrabold text-navy-900 dark:text-white" data-i18n>Laboratorio de retroalimentación multimodal</h1>
+      <p class="text-slate-500 dark:text-slate-400">Firmas sonoras y hápticas de los 4 estados del sistema, y prueba de discriminación a ciegas (eyes-free).</p>
+    </div>
+  </div>
+
+  <!-- Pestañas -->
+  <div class="mb-6 inline-flex flex-wrap gap-1 rounded-2xl border border-slate-200 bg-white p-1 dark:border-white/10 dark:bg-navy-900" role="tablist">
+    <button class="tab-lab rounded-xl px-4 py-2 text-sm font-semibold" data-tab="matriz" role="tab"><span class="inline-flex items-center gap-2"><Icon name="sheet" class="w-4 h-4" /><span data-i18n>1. Matriz de firmas</span></span></button>
+    <button class="tab-lab rounded-xl px-4 py-2 text-sm font-semibold" data-tab="acciones" role="tab"><span class="inline-flex items-center gap-2"><Icon name="sliders" class="w-4 h-4" /><span data-i18n>2. Simulación de acciones</span></span></button>
+    <button class="tab-lab rounded-xl px-4 py-2 text-sm font-semibold" data-tab="prueba" role="tab"><span class="inline-flex items-center gap-2"><Icon name="eyeOff" class="w-4 h-4" /><span data-i18n>3. Prueba a ciegas</span></span></button>
+  </div>
+
+  <!-- ============ 1. MATRIZ DE FIRMAS ============ -->
+  <section id="panel-matriz" class="panel-lab space-y-6">
+    <div class="card overflow-hidden">
+      <div class="overflow-x-auto">
+        <table class="tabla">
+          <thead><tr><th>Estado</th><th>Firma sonora</th><th>Patrón háptico</th><th>Mapeo perceptual</th><th>Visual (no solo color)</th><th class="text-center">Probar</th></tr></thead>
+          <tbody>
+            {estados.map((e) => (
+              <tr>
+                <td><span class={`badge ${estilo[e].fondo} ${estilo[e].texto} !text-sm`}><Icon name={FIRMAS[e].icono} class="w-4 h-4" /><span data-i18n>{FIRMAS[e].nombre}</span></span></td>
+                <td class="max-w-xs text-sm">{FIRMAS[e].sonido}</td>
+                <td class="text-sm"><code class="rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-white/10">[{FIRMAS[e].haptico.join(', ')}]</code><br /><span class="text-xs text-slate-500">{FIRMAS[e].hapticoTxt}</span></td>
+                <td class="text-sm">{FIRMAS[e].mapeo}</td>
+                <td class="text-sm">Ícono + palabra «{FIRMAS[e].nombre}» + color</td>
+                <td class="text-center"><button class="btn-outline btn-sm" data-probar={e} aria-label={`Reproducir firma de ${FIRMAS[e].nombre}`}><Icon name="bell" class="w-4 h-4" /><span data-i18n>Oír</span></button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+      <div class="card p-6">
+        <h2 class="card-title mb-4"><Icon name="checkCircle" class="w-5 h-5 text-brand-500" />Principios del diseño sonoro</h2>
+        <ul class="space-y-3 text-sm text-slate-600 dark:text-slate-300">
+          <li><b class="text-navy-900 dark:text-white">Brevedad:</b> todas las firmas duran menos de 0,5 s (el progreso es un tic de 30 ms que se repite solo mientras la tarea sigue).</li>
+          <li><b class="text-navy-900 dark:text-white">Claridad:</b> una firma única por estado; cada una se distingue por dirección (sube/baja), timbre (senoidal, cuadrada, triangular) y número de pulsos (1, 3, 2, tics).</li>
+          <li><b class="text-navy-900 dark:text-white">No invasividad:</b> volumen base 30 %, envolvente sin clics, la cancelación y el progreso suenan más bajo; el usuario puede silenciar o regular el volumen.</li>
+          <li><b class="text-navy-900 dark:text-white">Consistencia tonal:</b> todas las notas pertenecen a Do mayor (Do, Mi, Sol, La) salvo la disonancia intencional del error; se usan en todo el sistema (avisos, formularios, modales y botones de carga).</li>
+          <li><b class="text-navy-900 dark:text-white">Accesibilidad:</b> WCAG 1.4.2 (control del audio, nada suena al cargar la página) y WCAG 1.4.1 (cada estado tiene ícono y texto además del color; se anuncia con <code>aria-live</code>).</li>
+        </ul>
+      </div>
+      <div class="card p-6">
+        <h2 class="card-title mb-4"><Icon name="settings" class="w-5 h-5 text-brand-500" />Preferencias de retroalimentación</h2>
+        <PreferenciasFeedback />
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ 2. SIMULACIÓN DE ACCIONES ============ -->
+  <section id="panel-acciones" class="panel-lab hidden">
+    <!-- Panel de estado visual (sincronizado con sonido y vibración) -->
+    <div id="estado-visual" class="card mb-6 flex items-center gap-4 border-l-8 border-slate-300 p-5 transition-colors" role="status" aria-live="polite" aria-atomic="true">
+      <span id="ev-icono" class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-white/10"><Icon name="info" class="w-7 h-7" /></span>
+      <div class="flex-1">
+        <p id="ev-titulo" class="text-xl font-extrabold text-navy-900 dark:text-white">En espera</p>
+        <p id="ev-detalle" class="text-sm text-slate-500 dark:text-slate-400">Elige una acción para ver, oír y sentir el estado del sistema.</p>
+        <div id="ev-barra-cont" class="mt-2 hidden h-2 rounded-full bg-slate-100 dark:bg-white/10"><div id="ev-barra" class="h-2 rounded-full bg-blue-500 transition-all" style="width:0%"></div></div>
+      </div>
+    </div>
+
+    <div class="grid gap-5 md:grid-cols-2 2xl:grid-cols-4">
+      <!-- Éxito -->
+      <article class="card flex flex-col border-t-4 border-t-emerald-500 p-5">
+        <h3 class="card-title mb-1"><span class="text-emerald-500"><Icon name="checkCircle" class="w-5 h-5" /></span><span data-i18n>Procesar inscripción</span></h3>
+        <p class="mb-4 flex-1 text-sm text-slate-500 dark:text-slate-400">Simula registrar a un participante: muestra progreso y termina con <b>Éxito</b>.</p>
+        <button id="acc-exito" class="btn-primary w-full !bg-emerald-600 hover:!bg-emerald-700"><Icon name="userPlus" class="w-4 h-4" /><span data-i18n>Procesar inscripción</span></button>
+      </article>
+
+      <!-- Error -->
+      <article class="card flex flex-col border-t-4 border-t-rose-500 p-5">
+        <h3 class="card-title mb-1"><span class="text-rose-500"><Icon name="alert" class="w-5 h-5" /></span><span data-i18n>Error de validación</span></h3>
+        <form id="form-error" class="flex flex-1 flex-col">
+          <label for="lab-dni" class="label">DNI del participante</label>
+          <input id="lab-dni" name="dni" class="input" value="12345" data-filtro="digitos" inputmode="numeric" maxlength="8" />
+          <p class="field-error" data-error="dni"></p>
+          <p class="mb-3 flex-1 text-xs text-slate-500">Tiene solo 5 dígitos: al validar se dispara el <b>Error</b>.</p>
+          <button class="btn-danger w-full"><Icon name="check" class="w-4 h-4" /><span data-i18n>Validar DNI</span></button>
+        </form>
+      </article>
+
+      <!-- Cancelación -->
+      <article class="card flex flex-col border-t-4 border-t-slate-400 p-5">
+        <h3 class="card-title mb-1"><span class="text-slate-500"><Icon name="x" class="w-5 h-5" /></span><span data-i18n>Cancelar operación</span></h3>
+        <p class="mb-4 flex-1 text-sm text-slate-500 dark:text-slate-400">Inicia la exportación del reporte y pulsa <b>Cancelar</b> antes de que termine.</p>
+        <div class="grid gap-2">
+          <button id="acc-iniciar" class="btn-outline w-full"><Icon name="download" class="w-4 h-4" /><span data-i18n>Exportar reporte</span></button>
+          <button id="acc-cancelar" class="btn-navy w-full" disabled><Icon name="x" class="w-4 h-4" /><span data-i18n>Cancelar</span></button>
+        </div>
+      </article>
+
+      <!-- Progreso -->
+      <article class="card flex flex-col border-t-4 border-t-blue-500 p-5">
+        <h3 class="card-title mb-1"><span class="text-blue-500"><Icon name="refresh" class="w-5 h-5" /></span><span data-i18n>Carga de datos</span></h3>
+        <p class="mb-4 flex-1 text-sm text-slate-500 dark:text-slate-400">Carga la lista de eventos desde el servidor con tics de <b>Progreso</b> mientras dura.</p>
+        <button id="acc-progreso" class="btn w-full bg-blue-600 text-white hover:bg-blue-700"><Icon name="refresh" class="w-4 h-4" /><span data-i18n>Cargar datos</span></button>
+      </article>
+    </div>
+    <ul id="lista-cargada" class="mt-6 grid gap-2 sm:grid-cols-2 xl:grid-cols-4"></ul>
+  </section>
+
+  <!-- ============ 3. PRUEBA A CIEGAS ============ -->
+  <section id="panel-prueba" class="panel-lab hidden">
+    <div class="grid gap-6 xl:grid-cols-[400px_1fr]">
+      <div class="space-y-6">
+        <div class="card p-6">
+          <h2 class="card-title mb-4"><Icon name="user" class="w-5 h-5 text-brand-500" /><span data-i18n>Configurar sesión</span></h2>
+          <form id="form-sesion" class="space-y-3">
+            <div><label for="participante" class="label req">Evaluado</label><input id="participante" name="participante" class="input" data-filtro="letras" maxlength="60" placeholder="Nombre del compañero" /><p class="field-error" data-error="participante"></p></div>
+            <div class="grid grid-cols-2 gap-3">
+              <div><label for="ronda" class="label">Ronda</label><select id="ronda" name="ronda" class="input"><option>Ronda 1</option><option>Ronda 2 (ajustada)</option><option>Ronda 3</option></select></div>
+              <div><label for="reps" class="label">Repeticiones</label><select id="reps" name="reps" class="input"><option value="3">3 × estado</option><option value="5" selected>5 × estado</option><option value="8">8 × estado</option></select></div>
+            </div>
+            <button id="btn-iniciar" class="btn-primary w-full"><Icon name="eyeOff" class="w-4 h-4" /><span data-i18n>Iniciar prueba a ciegas</span></button>
+          </form>
+        </div>
+        <div class="card p-6 text-sm text-slate-600 dark:text-slate-300">
+          <h2 class="card-title mb-3"><Icon name="info" class="w-5 h-5 text-brand-500" />Protocolo</h2>
+          <ol class="list-decimal space-y-1.5 pl-5">
+            <li>Muestra al evaluado las 4 firmas una vez (pestaña 1).</li>
+            <li>Tapa la pantalla o pide que se voltee; si usas el celular, que lo sostenga en la mano.</li>
+            <li>Pulsa <b>Reproducir estímulo</b> (o la tecla <kbd>Espacio</kbd>).</li>
+            <li>El evaluado dice el estado y tú marcas su respuesta (teclas <kbd>1</kbd>–<kbd>4</kbd>).</li>
+            <li>Los estímulos salen en orden aleatorio y equilibrado; la matriz se llena sola.</li>
+          </ol>
+        </div>
+      </div>
+
+      <div class="space-y-6">
+        <!-- Zona de ensayo -->
+        <div id="zona-ensayo" class="card hidden p-6">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <p class="font-bold">Ensayo <span id="n-ensayo">1</span> de <span id="n-total">20</span> · <span id="txt-part"></span></p>
+            <button id="btn-terminar" class="btn-outline btn-sm"><Icon name="x" class="w-4 h-4" />Terminar sesión</button>
+          </div>
+          <div class="h-2 rounded-full bg-slate-100 dark:bg-white/10"><div id="barra-sesion" class="h-2 rounded-full bg-brand-500 transition-all" style="width:0%"></div></div>
+          <div class="my-6 flex flex-col items-center gap-3">
+            <button id="btn-estimulo" class="flex h-36 w-36 flex-col items-center justify-center gap-2 rounded-full bg-navy-800 text-white shadow-xl transition hover:scale-105 hover:bg-navy-700 focus-visible:outline-4 focus-visible:outline-brand-500"><Icon name="bell" class="w-10 h-10" /><span class="text-sm font-bold" data-i18n>Reproducir estímulo</span></button>
+            <button id="btn-repetir" class="btn-ghost btn-sm" disabled><Icon name="refresh" class="w-4 h-4" />Repetir estímulo</button>
+          </div>
+          <p class="mb-3 text-center text-sm font-semibold text-slate-500" data-i18n>¿Qué estado percibió el evaluado?</p>
+          <div class="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {estados.map((e, i) => (
+              <button class={`respuesta flex flex-col items-center gap-1 rounded-2xl border-2 p-4 font-bold transition ${estilo[e].borde} ${estilo[e].fondo} ${estilo[e].texto} disabled:opacity-40`} data-resp={e} disabled>
+                <Icon name={FIRMAS[e].icono} class="w-7 h-7" /><span data-i18n>{FIRMAS[e].nombre}</span><span class="text-xs font-normal opacity-70">tecla {i + 1}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <!-- Matriz de confusión -->
+        <div class="card p-6">
+          <div class="mb-4 flex flex-wrap items-center gap-3">
+            <h2 class="card-title flex-1"><Icon name="sheet" class="w-5 h-5 text-brand-500" /><span data-i18n>Matriz de confusión</span></h2>
+            <select id="filtro-ronda" class="input !w-auto !py-1.5" aria-label="Filtrar por ronda"><option value="">Todas las rondas</option><option>Ronda 1</option><option>Ronda 2 (ajustada)</option><option>Ronda 3</option></select>
+            <select id="filtro-part" class="input !w-auto !py-1.5" aria-label="Filtrar por evaluado"><option value="">Todos los evaluados</option></select>
+          </div>
+          <div id="matriz" class="overflow-x-auto"></div>
+          <div id="resumen" class="mt-4 grid gap-3 sm:grid-cols-3"></div>
+          <div id="conclusion" class="mt-4 rounded-xl p-4 text-sm"></div>
+          <div class="mt-4 flex flex-wrap justify-end gap-2">
+            <button id="btn-borrar" class="btn-outline btn-sm !text-rose-600"><Icon name="trash" class="w-4 h-4" />Borrar resultados</button>
+            <button id="btn-exportar" class="btn-outline btn-sm"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar a Excel</button>
+          </div>
+        </div>
+
+        <div class="card p-6">
+          <h2 class="card-title mb-3"><Icon name="list" class="w-5 h-5 text-brand-500" /><span>Registro de ensayos (<span id="n-registros">0</span>)</span></h2>
+          <div class="max-h-80 overflow-y-auto"><table class="tabla"><thead><tr><th>#</th><th>Evaluado</th><th>Ronda</th><th>Estado real</th><th>Respuesta</th><th>Resultado</th></tr></thead><tbody id="registro"></tbody></table></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</AppLayout>
+
+<script>
+  import { api } from '../lib/api';
+  import { icon } from '../lib/icons';
+  import { feedback, FIRMAS, type Estado } from '../lib/feedback';
+  import { $, $$, esc, toast, confirmar, descargarCSV, hoyISO, rangoFechas } from '../lib/ui';
+  import { Validador, R } from '../lib/validacion';
+  import { t } from '../lib/i18n';
+  import type { Evento } from '../lib/eventos';
+
+  const ESTADOS: Estado[] = ['exito', 'error', 'cancelacion', 'progreso'];
+
+  // ---------------- Pestañas ----------------
+  const tabs = $$('.tab-lab');
+  function irTab(t: string) {
+    tabs.forEach((b) => {
+      const on = b.dataset.tab === t;
+      b.setAttribute('aria-selected', String(on));
+      b.className = `tab-lab rounded-xl px-4 py-2 text-sm font-semibold transition ${on ? 'bg-brand-50 text-brand-600 shadow-[inset_0_-3px_0_#f97316] dark:bg-brand-500/10 dark:text-brand-400' : 'text-navy-800 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5'}`;
+    });
+    $$('.panel-lab').forEach((p) => p.classList.toggle('hidden', p.id !== `panel-${t}`));
+    try { sessionStorage.setItem('ap_lab_tab', t); } catch {}
+  }
+  tabs.forEach((b) => b.addEventListener('click', () => irTab(b.dataset.tab!)));
+  irTab((() => { try { return sessionStorage.getItem('ap_lab_tab') ?? 'matriz'; } catch { return 'matriz'; } })());
+
+  $$('[data-probar]').forEach((b) => b.addEventListener('click', () => feedback.reproducir(b.dataset.probar as Estado)));
+
+  // ---------------- 2. Estado visual sincronizado ----------------
+  const VIS: Record<Estado | 'espera', { titulo: string; borde: string; caja: string; ic: string }> = {
+    espera: { titulo: 'En espera', borde: 'border-slate-300', caja: 'bg-slate-100 text-slate-500 dark:bg-white/10', ic: 'info' },
+    exito: { titulo: '✓ Éxito', borde: 'border-emerald-500', caja: 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15', ic: 'checkCircle' },
+    error: { titulo: '⚠ Error', borde: 'border-rose-500', caja: 'bg-rose-100 text-rose-600 dark:bg-rose-500/15', ic: 'alert' },
+    cancelacion: { titulo: '✕ Cancelado', borde: 'border-slate-500', caja: 'bg-slate-200 text-slate-700 dark:bg-white/15 dark:text-slate-200', ic: 'x' },
+    progreso: { titulo: '⟳ En progreso…', borde: 'border-blue-500', caja: 'bg-blue-100 text-blue-600 dark:bg-blue-500/15', ic: 'refresh' },
+  };
+  function mostrarEstado(e: Estado | 'espera', detalle: string, pct?: number) {
+    const v = VIS[e];
+    const panel = $('#estado-visual');
+    panel.className = `card mb-6 flex items-center gap-4 border-l-8 ${v.borde} p-5 transition-colors`;
+    $('#ev-icono').className = `flex h-14 w-14 items-center justify-center rounded-2xl ${v.caja}`;
+    $('#ev-icono').innerHTML = icon(v.ic, `w-7 h-7 ${e === 'progreso' ? 'animate-spin' : ''}`);
+    $('#ev-titulo').textContent = t(v.titulo);
+    $('#ev-detalle').textContent = detalle;
+    $('#ev-barra-cont').classList.toggle('hidden', pct === undefined);
+    if (pct !== undefined) $('#ev-barra').style.width = `${pct}%`;
+  }
+
+  /** Avanza una barra de progreso durante `ms`, con tics; se puede abortar */
+  function progresoSimulado(ms: number, texto: string, señal?: AbortSignal): Promise<boolean> {
+    return new Promise((resolve) => {
+      const parar = feedback.progreso();
+      const ini = performance.now();
+      mostrarEstado('progreso', texto, 0);
+      const id = window.setInterval(() => {
+        const pct = Math.min(100, ((performance.now() - ini) / ms) * 100);
+        $('#ev-barra').style.width = `${pct}%`;
+        if (pct >= 100) { fin(); resolve(true); }
+      }, 50);
+      const fin = () => { window.clearInterval(id); parar(); };
+      señal?.addEventListener('abort', () => { fin(); resolve(false); });
+    });
+  }
+
+  // Éxito
+  /** Deshabilita el botón mientras dura la acción (los tics los emite progresoSimulado) */
+  async function ocupado(btn: HTMLButtonElement, fn: () => Promise<void>) {
+    btn.disabled = true; btn.setAttribute('aria-busy', 'true');
+    try { await fn(); } finally { btn.disabled = false; btn.removeAttribute('aria-busy'); }
+  }
+
+  $('#acc-exito').addEventListener('click', (ev) => ocupado(ev.currentTarget as HTMLButtonElement, async () => {
+    await progresoSimulado(1800, 'Registrando la inscripción de Luis Quispe…');
+    mostrarEstado('exito', 'Inscripción registrada correctamente en «Campeonato Comunal Fútbol 11».');
+    feedback.exito();
+  }));
+
+  // Error de validación
+  const fErr = $<HTMLFormElement>('#form-error');
+  const vErr = new Validador(fErr, { dni: [R.requerido('Ingresa el DNI'), R.dni()] }); // validarTodo() ya emite feedback.error()
+  fErr.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!vErr.validarTodo()) {
+      mostrarEstado('error', `No se pudo validar: ${fErr.querySelector('[data-error="dni"]')!.textContent}`);
+      return;
+    }
+    mostrarEstado('exito', 'DNI válido. (Escribe menos de 8 dígitos para provocar el error.)');
+    feedback.exito();
+  });
+
+  // Cancelación
+  let ctrl: AbortController | null = null;
+  $('#acc-iniciar').addEventListener('click', async () => {
+    ctrl = new AbortController();
+    $<HTMLButtonElement>('#acc-iniciar').disabled = true;
+    $<HTMLButtonElement>('#acc-cancelar').disabled = false;
+    $('#acc-cancelar').focus();
+    const terminado = await progresoSimulado(6000, 'Exportando el reporte de resultados… (pulsa Cancelar)', ctrl.signal);
+    $<HTMLButtonElement>('#acc-iniciar').disabled = false;
+    $<HTMLButtonElement>('#acc-cancelar').disabled = true;
+    if (terminado) { mostrarEstado('exito', 'Reporte exportado.'); feedback.exito(); }
+  });
+  $('#acc-cancelar').addEventListener('click', () => {
+    if (!ctrl) return;
+    ctrl.abort();
+    ctrl = null;
+    mostrarEstado('cancelacion', 'Exportación cancelada por el usuario. No se generó ningún archivo.');
+    feedback.cancelacion();
+  });
+
+  // Progreso (carga real desde la API, con duración mínima perceptible)
+  $('#acc-progreso').addEventListener('click', (ev) => ocupado(ev.currentTarget as HTMLButtonElement, async () => {
+    const [eventos] = await Promise.all([api<Evento[]>('/eventos').catch(() => [] as Evento[]), progresoSimulado(2500, 'Cargando eventos desde el servidor…')]);
+    mostrarEstado('espera', `Carga terminada: ${eventos.length} eventos.`);
+    $('#lista-cargada').innerHTML = eventos.slice(0, 8).map((e) => `<li class="card p-3 text-sm"><b class="block truncate">${esc(e.nombre)}</b><span class="text-xs text-slate-500">${esc(rangoFechas(e.fecha_inicio, e.fecha_fin))}</span></li>`).join('');
+  }));
+
+  // ---------------- 3. Prueba a ciegas ----------------
+  type Ensayo = { participante: string; ronda: string; real: Estado; respuesta: Estado; fecha: string };
+  const K = 'ap_lab_resultados';
+  const leer = (): Ensayo[] => { try { return JSON.parse(localStorage.getItem(K) ?? '[]'); } catch { return []; } };
+  const guardar = (l: Ensayo[]) => { try { localStorage.setItem(K, JSON.stringify(l)); } catch {} };
+  let resultados = leer();
+
+  let cola: Estado[] = [];
+  let actual: Estado | null = null;
+  let indice = 0;
+  let sesion = { participante: '', ronda: '' };
+
+  const fSes = $<HTMLFormElement>('#form-sesion');
+  const vSes = new Validador(fSes, { participante: [R.requerido('Escribe el nombre del evaluado'), R.min(2), R.soloLetras('El nombre')] });
+
+  const barajar = <T,>(a: T[]) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+
+  fSes.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!vSes.validarTodo()) return;
+    const reps = Number((fSes.reps as HTMLSelectElement).value);
+    sesion = { participante: (fSes.participante as HTMLInputElement).value.trim(), ronda: (fSes.ronda as HTMLSelectElement).value };
+    // secuencia equilibrada (bloques con los 4 estados barajados) y sin el mismo estado dos veces seguidas
+    cola = [];
+    for (let k = 0; k < reps; k++) {
+      let bloque: Estado[];
+      do { bloque = barajar([...ESTADOS]); } while (cola.length && bloque[0] === cola[cola.length - 1]);
+      cola.push(...bloque);
+    }
+    indice = 0;
+    $('#txt-part').textContent = `${sesion.participante} · ${sesion.ronda}`;
+    $('#n-total').textContent = String(cola.length);
+    $('#zona-ensayo').classList.remove('hidden');
+    $('#btn-iniciar').setAttribute('disabled', '');
+    prepararEnsayo();
+    $('#btn-estimulo').focus();
+  });
+
+  function prepararEnsayo() {
+    actual = null;
+    $('#n-ensayo').textContent = String(indice + 1);
+    $('#barra-sesion').style.width = `${(indice / cola.length) * 100}%`;
+    $$<HTMLButtonElement>('.respuesta').forEach((b) => (b.disabled = true));
+    $<HTMLButtonElement>('#btn-repetir').disabled = true;
+    $<HTMLButtonElement>('#btn-estimulo').disabled = false;
+  }
+  function reproducirEstimulo() {
+    if (indice >= cola.length) return;
+    actual = cola[indice];
+    feedback.reproducir(actual, 2000); // sin ningún indicio visual
+    $$<HTMLButtonElement>('.respuesta').forEach((b) => (b.disabled = false));
+    $<HTMLButtonElement>('#btn-repetir').disabled = false;
+  }
+  function responder(r: Estado) {
+    if (!actual) return;
+    resultados.push({ participante: sesion.participante, ronda: sesion.ronda, real: actual, respuesta: r, fecha: new Date().toISOString() });
+    guardar(resultados);
+    indice++;
+    pintarMatriz();
+    if (indice >= cola.length) return terminarSesion(true);
+    prepararEnsayo();
+  }
+  function terminarSesion(completa: boolean) {
+    $('#zona-ensayo').classList.add('hidden');
+    $('#btn-iniciar').removeAttribute('disabled');
+    actual = null;
+    if (completa) toast(`Sesión de ${sesion.participante} terminada (${cola.length} ensayos).`, 'ok', false);
+  }
+
+  $('#btn-estimulo').addEventListener('click', reproducirEstimulo);
+  $('#btn-repetir').addEventListener('click', () => actual && feedback.reproducir(actual, 2000));
+  $$('.respuesta').forEach((b) => b.addEventListener('click', () => responder(b.dataset.resp as Estado)));
+  $('#btn-terminar').addEventListener('click', async () => {
+    if (await confirmar({ titulo: 'Terminar sesión', mensaje: 'Los ensayos ya respondidos se conservan en la matriz.', boton: 'Terminar' })) terminarSesion(false);
+  });
+  document.addEventListener('keydown', (e) => {
+    if ($('#zona-ensayo').classList.contains('hidden') || (e.target as HTMLElement).matches('input, select, textarea')) return;
+    if (e.code === 'Space') { e.preventDefault(); actual ? feedback.reproducir(actual, 2000) : reproducirEstimulo(); }
+    const n = Number(e.key);
+    if (n >= 1 && n <= 4 && actual) responder(ESTADOS[n - 1]);
+  });
+
+  function filtrados() {
+    const r = $<HTMLSelectElement>('#filtro-ronda').value, p = $<HTMLSelectElement>('#filtro-part').value;
+    return resultados.filter((x) => (!r || x.ronda === r) && (!p || x.participante === p));
+  }
+
+  function pintarMatriz() {
+    // evaluados en el filtro
+    const selP = $<HTMLSelectElement>('#filtro-part');
+    const prev = selP.value;
+    const nombres = [...new Set(resultados.map((x) => x.participante))];
+    selP.innerHTML = '<option value="">Todos los evaluados</option>' + nombres.map((n) => `<option>${esc(n)}</option>`).join('');
+    if (nombres.includes(prev)) selP.value = prev;
+
+    const l = filtrados();
+    const m = ESTADOS.map((re) => ESTADOS.map((rp) => l.filter((x) => x.real === re && x.respuesta === rp).length));
+    const aciertos = ESTADOS.reduce((a, _, i) => a + m[i][i], 0);
+    const total = l.length;
+    const pct = total ? (aciertos / total) * 100 : 0;
+    const max = Math.max(1, ...m.flat());
+
+    $('#matriz').innerHTML = `<table class="w-full border-collapse text-center text-sm">
+      <thead><tr><th class="p-2 text-left text-xs text-slate-500">Real ↓ / Respuesta →</th>${ESTADOS.map((e) => `<th class="p-2 font-bold">${t(FIRMAS[e].nombre)}</th>`).join('')}<th class="p-2 text-xs text-slate-500">Total</th><th class="p-2 text-xs text-slate-500">Acierto</th></tr></thead>
+      <tbody>${ESTADOS.map((re, i) => {
+        const fila = m[i].reduce((a, b) => a + b, 0);
+        return `<tr><th class="p-2 text-left font-bold">${t(FIRMAS[re].nombre)}</th>${m[i].map((v, j) => {
+          const diag = i === j;
+          const alpha = v / max;
+          const bg = v === 0 ? '' : diag ? `background: rgba(16,185,129,${0.15 + alpha * 0.55})` : `background: rgba(244,63,94,${0.15 + alpha * 0.55})`;
+          return `<td class="border border-slate-200 p-3 text-lg font-extrabold dark:border-white/10" style="${bg}" title="${FIRMAS[re].nombre} percibido como ${FIRMAS[ESTADOS[j]].nombre}">${v}${diag && v ? ' ✓' : ''}</td>`;
+        }).join('')}<td class="p-2 text-slate-500">${fila}</td><td class="p-2 font-bold">${fila ? Math.round((m[i][i] / fila) * 100) + ' %' : '—'}</td></tr>`;
+      }).join('')}</tbody></table>`;
+
+    const meta = pct >= 90;
+    $('#resumen').innerHTML = `
+      <div class="rounded-xl bg-slate-50 p-4 dark:bg-white/5"><p class="text-xs text-slate-500">Ensayos</p><p class="text-2xl font-extrabold">${total}</p></div>
+      <div class="rounded-xl bg-slate-50 p-4 dark:bg-white/5"><p class="text-xs text-slate-500">Aciertos</p><p class="text-2xl font-extrabold">${aciertos}</p></div>
+      <div class="rounded-xl p-4 ${!total ? 'bg-slate-50 dark:bg-white/5' : meta ? 'bg-emerald-50 dark:bg-emerald-500/10' : 'bg-rose-50 dark:bg-rose-500/10'}"><p class="text-xs text-slate-500">Reconocimiento (meta ≥ 90 %)</p><p class="text-2xl font-extrabold ${!total ? '' : meta ? 'text-emerald-600' : 'text-rose-600'}">${total ? pct.toFixed(1) + ' %' : '—'} ${total ? (meta ? '✓ Cumple' : '✗ No cumple') : ''}</p></div>`;
+
+    // Confusiones más frecuentes → recomendación de ajuste
+    const confusiones: { a: Estado; b: Estado; n: number }[] = [];
+    ESTADOS.forEach((a, i) => ESTADOS.forEach((b, j) => { if (i !== j && m[i][j] > 0) confusiones.push({ a, b, n: m[i][j] }); }));
+    confusiones.sort((x, y) => y.n - x.n);
+    const AJUSTES: Record<string, string> = {
+      'cancelacion-error': 'Diferenciar más Cancelación: bajar aún su volumen, usar onda senoidal y alargar la pausa entre sus 2 pulsos.',
+      'error-cancelacion': 'Hacer el Error más áspero: mantener la onda cuadrada, agregar un tercer golpe grave y conservar los 3 pulsos largos.',
+      'exito-progreso': 'Separar Éxito de Progreso: alargar la segunda nota del éxito y bajar el volumen de los tics.',
+      'progreso-exito': 'Hacer el Progreso más claramente repetitivo: más tics (4 o más) y más agudos y cortos.',
+    };
+    $('#conclusion').className = `mt-4 rounded-xl p-4 text-sm ${!total ? 'hidden' : 'bg-slate-50 dark:bg-white/5'}`;
+    $('#conclusion').innerHTML = !total ? '' : `<b class="block mb-1">Conclusión automática</b>${meta
+      ? `El reconocimiento alcanza ${pct.toFixed(1)} %, superando la meta del 90 %. Las firmas se discriminan correctamente sin mirar la pantalla.`
+      : `El reconocimiento (${pct.toFixed(1)} %) no alcanza el 90 %. Se recomienda ajustar las firmas y repetir la prueba en una nueva ronda.`}
+      ${confusiones.length ? `<br><b>Confusión más frecuente:</b> ${FIRMAS[confusiones[0].a].nombre} percibido como ${FIRMAS[confusiones[0].b].nombre} (${confusiones[0].n} ${confusiones[0].n === 1 ? "vez" : "veces"}).${AJUSTES[`${confusiones[0].a}-${confusiones[0].b}`] ? `<br><b>Ajuste sugerido:</b> ${AJUSTES[`${confusiones[0].a}-${confusiones[0].b}`]}` : ''}` : ''}`;
+
+    $('#n-registros').textContent = String(l.length);
+    $('#registro').innerHTML = l.map((x, i) => `<tr><td>${i + 1}</td><td>${esc(x.participante)}</td><td class="whitespace-nowrap">${esc(x.ronda)}</td><td>${FIRMAS[x.real].nombre}</td><td>${FIRMAS[x.respuesta].nombre}</td><td>${x.real === x.respuesta ? '<span class="font-bold text-emerald-600">✓ Acierto</span>' : '<span class="font-bold text-rose-600">✗ Confusión</span>'}</td></tr>`).reverse().join('')
+      || `<tr><td colspan="6" class="py-6 text-center text-slate-500">Aún no hay ensayos registrados.</td></tr>`;
+  }
+
+  $('#filtro-ronda').addEventListener('change', pintarMatriz);
+  $('#filtro-part').addEventListener('change', pintarMatriz);
+  $('#btn-borrar').addEventListener('click', async () => {
+    if (!(await confirmar({ titulo: 'Borrar resultados', mensaje: 'Se eliminarán todos los ensayos guardados en este navegador.', boton: 'Borrar', peligro: true }))) return;
+    resultados = []; guardar(resultados); pintarMatriz();
+    toast('Resultados borrados', 'info');
+  });
+  $('#btn-exportar').addEventListener('click', () => {
+    const l = filtrados();
+    if (!l.length) return toast('No hay resultados para exportar', 'error');
+    const m = ESTADOS.map((re) => ESTADOS.map((rp) => l.filter((x) => x.real === re && x.respuesta === rp).length));
+    const ac = ESTADOS.reduce((a, _, i) => a + m[i][i], 0);
+    descargarCSV(`prueba_a_ciegas_${hoyISO()}.csv`, [
+      ['Matriz de confusión – Prueba de discriminación a ciegas (AylluPlay)'],
+      ['Real \\ Respuesta', ...ESTADOS.map((e) => FIRMAS[e].nombre), 'Acierto %'],
+      ...ESTADOS.map((e, i) => [FIRMAS[e].nombre, ...m[i], m[i].reduce((a, b) => a + b, 0) ? Math.round((m[i][i] / m[i].reduce((a, b) => a + b, 0)) * 100) : '']),
+      [], ['Ensayos', l.length], ['Aciertos', ac], ['Reconocimiento %', ((ac / l.length) * 100).toFixed(1)], [],
+      ['#', 'Evaluado', 'Ronda', 'Estado real', 'Respuesta', 'Acierto', 'Fecha'],
+      ...l.map((x, i) => [i + 1, x.participante, x.ronda, FIRMAS[x.real].nombre, FIRMAS[x.respuesta].nombre, x.real === x.respuesta ? 'Sí' : 'No', x.fecha]),
+    ]);
+    toast('Matriz exportada', 'ok', false);
+  });
+
+  pintarMatriz();
+</script>

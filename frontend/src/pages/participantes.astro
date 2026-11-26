@@ -1,0 +1,353 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
+---
+<AppLayout titulo="Participantes" activo="participantes">
+  <section class="card mb-6 p-6">
+    <div class="relative flex items-center gap-4">
+      <span class="rounded-2xl bg-brand-100 p-3 text-brand-600 dark:bg-brand-500/15"><Icon name="users" class="w-7 h-7" /></span>
+      <div>
+        <h1 class="text-3xl font-extrabold text-navy-900 dark:text-white">Participantes y equipos</h1>
+        <p class="text-slate-500 dark:text-slate-400">Gestiona las inscripciones de participantes y equipos en tus eventos deportivos y comunitarios.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Evento + filtros -->
+  <section class="card mb-6 p-5">
+    <div class="flex flex-wrap items-center gap-4">
+      <label for="sel-evento" class="font-bold text-navy-900 dark:text-white">Evento</label>
+      <select id="sel-evento" class="input max-w-md flex-1"></select>
+      <div id="info-evento" class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600 dark:text-slate-300"></div>
+    </div>
+    <form id="filtros" class="mt-4 grid gap-3 md:grid-cols-[2fr_1fr_1fr_auto]">
+      <div class="relative">
+        <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" class="w-4 h-4" /></span>
+        <input name="q" type="search" class="input pl-10" placeholder="Buscar participante por nombre, DNI o equipo..." maxlength="60" />
+      </div>
+      <select name="estado" class="input" aria-label="Estado de inscripción"><option value="">Todos los estados</option>{Object.entries(ESTADOS_PART).map(([k, e]) => <option value={k}>{e.label}</option>)}</select>
+      <select name="categoria" class="input" aria-label="Categoría"><option value="">Todas las categorías</option>{Object.entries(CATEGORIAS).map(([k, c]) => <option value={k}>{c.label}</option>)}</select>
+      <button type="button" id="btn-agregar" class="btn-primary"><Icon name="plus" class="w-4 h-4" />Agregar participante</button>
+    </form>
+  </section>
+
+  <div class="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
+    <div class="min-w-0">
+      <div id="stats" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
+
+      <div class="mb-3 flex flex-wrap items-center gap-2" role="tablist">
+        <button class="chip-tab" role="tab" aria-selected="true" data-tab="lista"><Icon name="users" class="w-4 h-4" /><span>Participantes (<span id="n-part">0</span>)</span></button>
+        <a id="tab-equipos" href="/equipos" class="chip-tab"><Icon name="team" class="w-4 h-4" /><span>Equipos (<span id="n-eq">0</span>)</span></a>
+        <button id="btn-csv" class="btn-outline btn-sm ml-auto"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar</button>
+      </div>
+
+      <div class="card overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="tabla">
+            <thead><tr><th>#</th><th>Participante</th><th>Documento / Contacto</th><th>Equipo</th><th>Categoría</th><th>Fecha de registro</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm dark:border-white/5">
+          <p id="pag-info" class="text-slate-500 dark:text-slate-400"></p>
+          <nav id="paginacion" class="flex items-center gap-1" aria-label="Paginación"></nav>
+          <label class="flex items-center gap-2 text-slate-500 dark:text-slate-400">Filas por página:
+            <select id="limite" class="input !w-20 !py-1.5"><option>8</option><option>15</option><option>25</option><option>50</option></select>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <aside class="grid gap-6 md:grid-cols-2 2xl:block 2xl:space-y-6">
+      <section class="card p-5">
+        <div class="mb-3 flex items-center justify-between">
+          <h2 class="card-title"><Icon name="team" class="w-5 h-5" />Equipos del evento</h2>
+          <a id="ver-equipos" href="/equipos" class="flex items-center gap-1 text-sm font-semibold text-navy-600 hover:underline dark:text-brand-400">Ver todos<Icon name="arrowRight" class="w-4 h-4" /></a>
+        </div>
+        <ul id="lista-equipos" class="divide-y divide-slate-100 dark:divide-white/5"></ul>
+      </section>
+      <section class="card p-5">
+        <h2 class="card-title mb-3"><Icon name="chart" class="w-5 h-5" />Por categoría</h2>
+        <ul id="por-cat" class="space-y-2.5 text-sm"></ul>
+      </section>
+    </aside>
+  </div>
+
+  <!-- Modal participante -->
+  <dialog id="modal-part" class="modal">
+    <div id="paso-form">
+      <form id="form-part">
+        <div class="modal-head"><h3 id="mp-titulo" class="card-title"><Icon name="userPlus" class="w-5 h-5 text-brand-500" />Agregar participante</h3><button type="button" class="btn-ghost" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
+        <div class="modal-body grid gap-x-4 gap-y-2 sm:grid-cols-2">
+          <div class="sm:col-span-2"><label for="mp-evento" class="label req">Evento</label><select id="mp-evento" name="evento_id" class="input"></select><p class="field-error" data-error="evento_id"></p></div>
+          <div><label for="mp-nombres" class="label req">Nombres</label><input id="mp-nombres" name="nombres" class="input" data-filtro="letras" maxlength="60" /><p class="field-error" data-error="nombres"></p></div>
+          <div><label for="mp-apellidos" class="label req">Apellidos</label><input id="mp-apellidos" name="apellidos" class="input" data-filtro="letras" maxlength="60" /><p class="field-error" data-error="apellidos"></p></div>
+          <div><label for="mp-dni" class="label req">DNI</label><input id="mp-dni" name="dni" class="input" data-filtro="digitos" inputmode="numeric" maxlength="8" placeholder="8 dígitos" /><p class="field-error" data-error="dni"></p></div>
+          <div><label for="mp-tel" class="label req">Celular (WhatsApp)</label><input id="mp-tel" name="telefono" class="input" data-filtro="digitos" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" /><p class="field-error" data-error="telefono"></p></div>
+          <div><label for="mp-equipo" class="label">Equipo</label><select id="mp-equipo" name="equipo_id" class="input"></select><p class="field-error" data-error="equipo_id"></p></div>
+          <div><label for="mp-cat" class="label req">Categoría</label><select id="mp-cat" name="categoria" class="input">{Object.entries(CATEGORIAS).map(([k, c]) => <option value={k}>{c.label}</option>)}</select><p class="field-error" data-error="categoria"></p></div>
+          <p class="solo-usuario hint flex items-center gap-1 sm:col-span-2"><Icon name="info" class="w-3.5 h-3.5" />La inscripción quedará como <b>pendiente</b> hasta que el administrador la confirme.</p>
+        </div>
+        <div class="modal-foot"><button type="button" class="btn-outline" data-cerrar>Cancelar</button><button id="mp-guardar" type="submit" class="btn-primary"><Icon name="save" class="w-4 h-4" />Registrar</button></div>
+      </form>
+    </div>
+    <div id="paso-ok" class="hidden px-6 py-10 text-center">
+      <span class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/30"><Icon name="check" class="w-10 h-10" /></span>
+      <h3 class="mt-5 text-2xl font-extrabold text-navy-900 dark:text-white">¡Inscripción registrada!</h3>
+      <p id="ok-texto" class="mt-2 text-slate-600 dark:text-slate-300"></p>
+      <div class="mt-6 flex justify-center gap-3">
+        <button type="button" class="btn-outline" data-cerrar><Icon name="eye" class="w-4 h-4" />Ver listado</button>
+        <button type="button" id="btn-otro" class="btn-primary"><Icon name="plus" class="w-4 h-4" />Registrar otro</button>
+      </div>
+    </div>
+  </dialog>
+</AppLayout>
+
+<script>
+  import { api, sesion, ApiError } from '../lib/api';
+  import { icon } from '../lib/icons';
+  import { ESTADOS_PART, CATEGORIAS, TIPOS } from '../lib/config';
+  import { $, esc, toast, confirmar, conCarga, qs, fecha, rangoFechas, avatar, badge, badgeEstadoEvento, vacio, abrirModal, descargarCSV, hoyISO } from '../lib/ui';
+  import { Validador, R } from '../lib/validacion';
+  import { llenarEventos } from '../lib/selector';
+  import type { Evento } from '../lib/eventos';
+
+  const admin = sesion.esAdmin();
+  const selEvento = $<HTMLSelectElement>('#sel-evento');
+  const filtros = $<HTMLFormElement>('#filtros');
+  let eventos: Evento[] = [];
+  let pagina = 1;
+  let filas: any[] = [];
+  let editando: number | null = null;
+
+  const ocultar = (txt: string, _p: any) => esc(txt); // el backend ya enmascara los datos de terceros
+
+  async function iniciar() {
+    eventos = await llenarEventos(selEvento, { vacio: 'Todos los eventos', preferido: qs('evento') });
+    if (!qs('evento') && eventos.length) {
+      const prox = eventos.find((e) => e.fecha_fin >= hoyISO() && e.estado !== 'cancelado');
+      if (prox) selEvento.value = String(prox.id);
+    }
+    await llenarEventos($<HTMLSelectElement>('#mp-evento'), {
+      vacio: 'Selecciona un evento',
+      filtro: (e) => admin || !['finalizado', 'cancelado', 'borrador'].includes(e.estado),
+    });
+    await refrescar();
+    if (qs('nuevo')) abrirNuevo();
+  }
+
+  async function refrescar() {
+    const id = selEvento.value;
+    const ev = eventos.find((e) => String(e.id) === id);
+    $('#info-evento').innerHTML = ev
+      ? `<span class="flex items-center gap-1.5">${icon('calendar', 'w-4 h-4 text-slate-400')}${esc(rangoFechas(ev.fecha_inicio, ev.fecha_fin))}</span>
+         <span class="flex items-center gap-1.5">${icon('mapPin', 'w-4 h-4 text-slate-400')}${esc(ev.lugar)}</span>
+         <span class="flex items-center gap-1.5">${icon(TIPOS[ev.tipo].icon, 'w-4 h-4 text-slate-400')}${TIPOS[ev.tipo].label}</span>${badgeEstadoEvento(ev.estado)}`
+      : '';
+    const qEv = id ? `?evento_id=${id}` : '';
+    $<HTMLAnchorElement>('#tab-equipos').href = `/equipos${id ? '?evento=' + id : ''}`;
+    $<HTMLAnchorElement>('#ver-equipos').href = `/equipos${id ? '?evento=' + id : ''}`;
+    const [res, equipos] = await Promise.all([api(`/participantes/resumen${qEv}`), api<any[]>(`/equipos${qEv}`)]);
+    const card = (t: string, n: number, ic: string, c: string) => `<div class="card flex items-center gap-4 p-4"><span class="flex h-12 w-12 items-center justify-center rounded-2xl ${c}">${icon(ic, 'w-6 h-6')}</span><div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">${t}</p><p class="text-3xl font-extrabold text-navy-900 dark:text-white">${n}</p></div></div>`;
+    $('#stats').innerHTML = card('Inscritos', res.inscritos, 'users', 'bg-blue-100 text-blue-600 dark:bg-blue-500/15')
+      + card('Pendientes', res.pendientes, 'clock', 'bg-amber-100 text-amber-600 dark:bg-amber-500/15')
+      + card('Confirmados', res.confirmados, 'checkCircle', 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15')
+      + card('Equipos registrados', res.equipos, 'team', 'bg-purple-100 text-purple-600 dark:bg-purple-500/15');
+    $('#n-eq').textContent = String(equipos.length);
+    $('#lista-equipos').innerHTML = equipos.length
+      ? equipos.slice(0, 6).map((q) => {
+          const pct = Math.min(100, Math.round((q.integrantes / q.max_jugadores) * 100));
+          return `<li class="py-3"><div class="flex items-center gap-3">${avatar(q.nombre, 'w-10 h-10 text-xs')}<div class="min-w-0 flex-1"><p class="truncate font-bold">${esc(q.nombre)}</p><p class="text-xs text-slate-500">${q.integrantes} / ${q.max_jugadores} jugadores</p></div><span class="text-xs font-bold">${pct}%</span></div>
+            <div class="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-white/10"><div class="h-1.5 rounded-full ${pct >= 100 ? 'bg-emerald-500' : 'bg-brand-500'}" style="width:${pct}%"></div></div></li>`;
+        }).join('')
+      : vacio('Sin equipos en este evento', 'team');
+    const totalCat = res.categorias.reduce((a: number, c: any) => a + c.total, 0) || 1;
+    $('#por-cat').innerHTML = res.categorias.length
+      ? res.categorias.map((c: any) => `<li class="flex items-center gap-3"><span class="badge ${CATEGORIAS[c.categoria].cls} w-24 justify-center">${CATEGORIAS[c.categoria].label}</span><div class="h-2 flex-1 rounded-full bg-slate-100 dark:bg-white/10"><div class="h-2 rounded-full bg-navy-500" style="width:${(c.total / totalCat) * 100}%"></div></div><b>${c.total}</b></li>`).join('')
+      : '<li class="text-slate-500">Sin datos</li>';
+    await cargarTabla();
+  }
+
+  async function cargarTabla() {
+    const p = new URLSearchParams();
+    if (selEvento.value) p.set('evento_id', selEvento.value);
+    for (const k of ['q', 'estado', 'categoria']) { const v = (filtros.elements.namedItem(k) as HTMLInputElement).value.trim(); if (v) p.set(k, v); }
+    const limit = Number($<HTMLSelectElement>('#limite').value);
+    p.set('page', String(pagina));
+    p.set('limit', String(limit));
+    const r = await api<{ data: any[]; total: number; paginas: number }>(`/participantes?${p}`);
+    if (pagina > r.paginas) { pagina = r.paginas; return cargarTabla(); }
+    filas = r.data;
+    $('#n-part').textContent = String(r.total);
+    const desde = (pagina - 1) * limit;
+    $('#tbody').innerHTML = r.data.length
+      ? r.data.map((x, i) => `<tr>
+          <td class="text-slate-500">${desde + i + 1}</td>
+          <td><div class="flex items-center gap-3">${avatar(x.nombres + ' ' + x.apellidos)}<div><p class="font-bold whitespace-nowrap text-navy-900 dark:text-white">${esc(x.nombres)} ${esc(x.apellidos)}</p>${selEvento.value ? '' : `<p class="text-xs text-slate-500">${esc(x.evento)}</p>`}</div></div></td>
+          <td class="whitespace-nowrap"><p class="text-xs">DNI: ${ocultar(x.dni, x)}</p><p class="flex items-center gap-1 text-xs text-emerald-600">${icon('whatsapp', 'w-3.5 h-3.5')}+51 ${ocultar(x.telefono, x)}</p></td>
+          <td class="whitespace-nowrap">${x.equipo ? `<span class="flex items-center gap-2">${icon('shield', 'w-4 h-4 text-slate-400')}${esc(x.equipo)}</span>` : '<span class="text-slate-400">Individual</span>'}</td>
+          <td>${badge(CATEGORIAS[x.categoria].label, CATEGORIAS[x.categoria].cls)}</td>
+          <td class="whitespace-nowrap">${fecha(x.creado_en.slice(0, 10))}</td>
+          <td class="whitespace-nowrap">${badge(ESTADOS_PART[x.estado].label, ESTADOS_PART[x.estado].cls, ESTADOS_PART[x.estado].icon)}${x.asistio ? `<span class="ml-1 text-emerald-600" title="Asistió">${icon('checkCircle', 'inline w-4 h-4')}</span>` : ''}</td>
+          <td class="text-right">${admin ? `<div class="relative inline-block"><button class="btn-ghost" data-menu="${x.id}" aria-label="Acciones">${icon('more')}</button></div>` : '<span class="text-xs text-slate-400">—</span>'}</td>
+        </tr>`).join('')
+      : `<tr><td colspan="8">${vacio('No hay participantes con esos filtros', 'users')}</td></tr>`;
+    $('#pag-info').textContent = r.total ? `Mostrando ${desde + 1} – ${desde + r.data.length} de ${r.total} participantes` : 'Sin resultados';
+    // paginación
+    const btn = (n: number | string, activo = false, des = false, ic?: string) =>
+      `<button class="flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-semibold ${activo ? 'bg-blue-600 text-white' : 'border border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5'} ${des ? 'pointer-events-none opacity-40' : ''}" data-pag="${n}">${ic ? icon(ic, 'w-4 h-4') : n}</button>`;
+    const nums: (number | string)[] = [];
+    for (let k = 1; k <= r.paginas; k++) if (k === 1 || k === r.paginas || Math.abs(k - pagina) <= 1) nums.push(k); else if (nums[nums.length - 1] !== '…') nums.push('…');
+    $('#paginacion').innerHTML = btn(pagina - 1, false, pagina <= 1, 'chevronLeft')
+      + nums.map((n) => (n === '…' ? '<span class="px-1">…</span>' : btn(n, n === pagina))).join('')
+      + btn(pagina + 1, false, pagina >= r.paginas, 'chevronRight');
+  }
+
+  // Menú de acciones (admin)
+  let menuAbierto: HTMLElement | null = null;
+  const cerrarMenu = () => { menuAbierto?.remove(); menuAbierto = null; };
+  document.addEventListener('click', cerrarMenu);
+  $('#tbody').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLButtonElement>('[data-menu]');
+    if (!b) return;
+    e.stopPropagation();
+    const ya = menuAbierto?.dataset.para === b.dataset.menu;
+    cerrarMenu();
+    if (ya) return;
+    const x = filas.find((f) => String(f.id) === b.dataset.menu);
+    const m = document.createElement('div');
+    m.dataset.para = b.dataset.menu;
+    m.className = 'absolute right-0 z-30 mt-1 w-52 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 text-left shadow-xl dark:border-white/10 dark:bg-navy-900';
+    const op = (acc: string, ic: string, txt: string, cls = '') => `<button class="flex w-full items-center gap-2.5 px-4 py-2 text-sm hover:bg-slate-50 dark:hover:bg-white/5 ${cls}" data-acc="${acc}">${icon(ic, 'w-4 h-4')}${txt}</button>`;
+    m.innerHTML = (x.estado !== 'confirmado' ? op('confirmado', 'check', 'Confirmar', 'text-emerald-600') : '')
+      + (x.estado !== 'pendiente' ? op('pendiente', 'clock', 'Marcar pendiente', 'text-amber-600') : '')
+      + (x.estado !== 'rechazado' ? op('rechazado', 'x', 'Rechazar', 'text-rose-600') : '')
+      + op('asistencia', 'checkCircle', x.asistio ? 'Quitar asistencia' : 'Marcar asistencia')
+      + op('editar', 'edit', 'Editar datos')
+      + op('eliminar', 'trash', 'Eliminar', 'text-rose-600');
+    b.parentElement!.append(m);
+    menuAbierto = m;
+    m.addEventListener('click', async (ev) => {
+      ev.stopPropagation();
+      const acc = (ev.target as HTMLElement).closest<HTMLElement>('[data-acc]')?.dataset.acc;
+      if (!acc) return;
+      cerrarMenu();
+      try {
+        if (['confirmado', 'pendiente', 'rechazado'].includes(acc)) {
+          await api(`/participantes/${x.id}`, { method: 'PATCH', body: { estado: acc } });
+          toast(`Inscripción ${ESTADOS_PART[acc].label.toLowerCase()}`);
+        } else if (acc === 'asistencia') {
+          await api(`/participantes/${x.id}`, { method: 'PATCH', body: { asistio: !x.asistio } });
+          toast(x.asistio ? 'Asistencia retirada' : 'Asistencia registrada');
+        } else if (acc === 'editar') return abrirEditar(x);
+        else if (acc === 'eliminar') {
+          if (!(await confirmar({ titulo: 'Eliminar participante', mensaje: `¿Eliminar la inscripción de ${x.nombres} ${x.apellidos}?`, boton: 'Eliminar', peligro: true }))) return;
+          await api(`/participantes/${x.id}`, { method: 'DELETE' });
+          toast('Participante eliminado');
+        }
+        refrescar();
+      } catch (err) { toast((err as Error).message, 'error'); }
+    });
+  });
+
+  $('#paginacion').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-pag]');
+    if (b) { pagina = Number(b.dataset.pag); cargarTabla(); }
+  });
+  $('#limite').addEventListener('change', () => { pagina = 1; cargarTabla(); });
+  selEvento.addEventListener('change', () => { pagina = 1; history.replaceState(null, '', selEvento.value ? `?evento=${selEvento.value}` : location.pathname); refrescar(); });
+  let t: number;
+  filtros.addEventListener('input', () => { clearTimeout(t); t = window.setTimeout(() => { pagina = 1; cargarTabla(); }, 250); });
+  filtros.addEventListener('submit', (e) => e.preventDefault());
+
+  $('#btn-csv').addEventListener('click', async () => {
+    const p = new URLSearchParams({ limit: '100' });
+    if (selEvento.value) p.set('evento_id', selEvento.value);
+    const r = await api<{ data: any[] }>(`/participantes?${p}`);
+    if (!r.data.length) return toast('No hay datos para exportar', 'error');
+    descargarCSV(`participantes_${hoyISO()}.csv`, [
+      ['Evento', 'Nombres', 'Apellidos', 'DNI', 'Celular', 'Equipo', 'Categoría', 'Estado', 'Asistió', 'Fecha de registro'],
+      ...r.data.map((x) => [x.evento, x.nombres, x.apellidos, admin ? x.dni : '***', admin ? x.telefono : '***', x.equipo ?? 'Individual', CATEGORIAS[x.categoria].label, ESTADOS_PART[x.estado].label, x.asistio ? 'Sí' : 'No', x.creado_en]),
+    ]);
+    toast('Archivo exportado');
+  });
+
+  // ---- Modal agregar / editar ----
+  const form = $<HTMLFormElement>('#form-part');
+  const v = new Validador(form, {
+    evento_id: [R.requerido('Selecciona el evento')],
+    nombres: [R.requerido('Ingresa los nombres'), R.min(2), R.soloLetras('El nombre')],
+    apellidos: [R.requerido('Ingresa los apellidos'), R.min(2), R.soloLetras('El apellido')],
+    dni: [R.requerido('Ingresa el DNI'), R.dni()],
+    telefono: [R.requerido('Ingresa el celular'), R.telefono()],
+    categoria: [R.requerido('Selecciona la categoría')],
+  });
+  const selEq = $<HTMLSelectElement>('#mp-equipo');
+  async function cargarEquiposModal(preferido?: string) {
+    const id = $<HTMLSelectElement>('#mp-evento').value;
+    if (!id) { selEq.innerHTML = '<option value="">— Primero elige un evento —</option>'; return; }
+    const eqs = await api<any[]>(`/equipos?evento_id=${id}`);
+    selEq.innerHTML = '<option value="">Individual (sin equipo)</option>' + eqs.map((q) => {
+      const lleno = q.integrantes >= q.max_jugadores && String(q.id) !== preferido;
+      return `<option value="${q.id}" ${lleno ? 'disabled' : ''}>${esc(q.nombre)} (${q.integrantes}/${q.max_jugadores})${lleno ? ' – completo' : ''}</option>`;
+    }).join('');
+    if (preferido) selEq.value = preferido;
+  }
+  $('#mp-evento').addEventListener('change', () => cargarEquiposModal());
+
+  function mostrarPaso(ok: boolean) { $('#paso-form').classList.toggle('hidden', ok); $('#paso-ok').classList.toggle('hidden', !ok); }
+  function abrirNuevo() {
+    editando = null;
+    form.reset();
+    v.limpiar();
+    mostrarPaso(false);
+    $('#mp-titulo').innerHTML = `${icon('userPlus', 'w-5 h-5 text-brand-500')}Agregar participante`;
+    $('#mp-guardar').innerHTML = `${icon('save', 'w-4 h-4')}Registrar`;
+    const mpEv = $<HTMLSelectElement>('#mp-evento');
+    if (selEvento.value && [...mpEv.options].some((o) => o.value === selEvento.value)) mpEv.value = selEvento.value;
+    cargarEquiposModal();
+    abrirModal('modal-part');
+  }
+  async function abrirEditar(x: any) {
+    editando = x.id;
+    form.reset();
+    v.limpiar();
+    mostrarPaso(false);
+    $('#mp-titulo').innerHTML = `${icon('edit', 'w-5 h-5 text-brand-500')}Editar participante`;
+    $('#mp-guardar').innerHTML = `${icon('save', 'w-4 h-4')}Guardar cambios`;
+    const g = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
+    g('evento_id').value = String(x.evento_id);
+    ['nombres', 'apellidos', 'dni', 'telefono', 'categoria'].forEach((k) => (g(k).value = x[k]));
+    await cargarEquiposModal(x.equipo_id ? String(x.equipo_id) : '');
+    abrirModal('modal-part');
+  }
+  $('#btn-agregar').addEventListener('click', abrirNuevo);
+  $('#btn-otro').addEventListener('click', abrirNuevo);
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!v.validarTodo()) return;
+    const body = Object.fromEntries(new FormData(form));
+    await conCarga($<HTMLButtonElement>('#mp-guardar'), async () => {
+      try {
+        if (editando) {
+          await api(`/participantes/${editando}`, { method: 'PUT', body });
+          (document.getElementById('modal-part') as HTMLDialogElement).close();
+          toast('Participante actualizado');
+        } else {
+          await api('/participantes', { method: 'POST', body });
+          const ev = $<HTMLSelectElement>('#mp-evento');
+          $('#ok-texto').textContent = `${body.nombres} ${body.apellidos} se inscribió en “${ev.options[ev.selectedIndex].text.split(' · ')[0]}”${admin ? '' : '. Quedó pendiente de confirmación.'}`;
+          mostrarPaso(true);
+        }
+        refrescar();
+      } catch (err) {
+        if (err instanceof ApiError && Object.keys(err.errores).length) v.errores(err.errores);
+        else toast((err as Error).message, 'error');
+      }
+    });
+  });
+
+  iniciar().catch((e) => toast(e.message, 'error'));
+</script>

@@ -1,0 +1,105 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+---
+<AppLayout titulo="Inicio" activo="inicio">
+  <!-- Encabezado (sin carrusel ni ilustración decorativa) -->
+  <section class="card flex flex-wrap items-center justify-between gap-4 p-6">
+    <div>
+      <h1 class="text-2xl font-extrabold text-navy-900 sm:text-3xl dark:text-white"><span data-i18n>Gestiona tus eventos</span> <span class="text-brand-600 dark:text-brand-400" data-i18n>deportivos y comunitarios</span></h1>
+      <p class="mt-1 max-w-2xl text-slate-600 dark:text-slate-300" data-i18n>Organiza campeonatos, actividades comunales, ferias y más, de forma fácil, rápida y organizada.</p>
+    </div>
+    <div class="flex flex-wrap gap-3">
+      <a href="/eventos/crear" class="btn-primary"><Icon name="plus" class="w-4 h-4" /><span data-i18n>Crear evento</span></a>
+      <a href="/eventos" class="btn-outline"><Icon name="search" class="w-4 h-4" /><span data-i18n>Explorar eventos</span></a>
+    </div>
+  </section>
+
+  <!-- Indicadores -->
+  <section id="stats" class="mt-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+    {[0, 1, 2, 3].map(() => <div class="skeleton h-28"></div>)}
+  </section>
+
+  <div class="mt-8 grid gap-6 xl:grid-cols-[1fr_340px]">
+    <!-- Próximos eventos -->
+    <section>
+      <div class="mb-4 flex flex-wrap items-end justify-between gap-2">
+        <div class="flex items-start gap-3">
+          <span class="mt-1 rounded-xl bg-brand-100 p-2 text-brand-600 dark:bg-brand-500/15"><Icon name="calendar" class="w-6 h-6" /></span>
+          <div>
+            <h2 class="text-2xl font-extrabold text-navy-900 dark:text-white" data-i18n>Próximos eventos</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400" data-i18n>Eventos deportivos y comunitarios programados en tu comunidad.</p>
+          </div>
+        </div>
+        <a href="/eventos" class="flex items-center gap-1 text-sm font-semibold text-navy-600 hover:underline dark:text-brand-400"><span data-i18n>Ver todos los eventos</span><Icon name="arrowRight" class="w-4 h-4" /></a>
+      </div>
+      <div id="proximos" class="grid gap-5 md:grid-cols-2 2xl:grid-cols-3">
+        {[0, 1, 2].map(() => <div class="skeleton h-96"></div>)}
+      </div>
+    </section>
+
+    <!-- Panel lateral -->
+    <aside class="space-y-6">
+      <div class="card p-5">
+        <h3 class="card-title mb-4"><Icon name="sliders" class="w-5 h-5 text-brand-500" /><span data-i18n>Accesos rápidos</span></h3>
+        <div class="grid grid-cols-2 gap-3">
+          <a href="/eventos/crear" class="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center text-sm font-semibold hover:border-brand-400 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-brand-500/10"><span class="text-brand-500"><Icon name="calendarPlus" class="w-6 h-6" /></span><span data-i18n>Crear evento</span></a>
+          <a href="/participantes?nuevo=1" class="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center text-sm font-semibold hover:border-brand-400 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-brand-500/10"><span class="text-emerald-500"><Icon name="userPlus" class="w-6 h-6" /></span><span data-i18n>Inscribir</span></a>
+          <a href="/calendario" class="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center text-sm font-semibold hover:border-brand-400 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-brand-500/10"><span class="text-blue-500"><Icon name="calendar" class="w-6 h-6" /></span><span data-i18n>Calendario</span></a>
+          <a href="/reclamos" class="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center text-sm font-semibold hover:border-brand-400 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-brand-500/10"><span class="text-pink-500"><Icon name="message" class="w-6 h-6" /></span><span data-i18n>Reclamo</span></a>
+        </div>
+      </div>
+      <div class="card p-5">
+        <h3 class="card-title mb-3"><Icon name="chart" class="w-5 h-5 text-brand-500" /><span data-i18n>Eventos por tipo</span></h3>
+        <ul id="por-tipo" class="space-y-3"></ul>
+      </div>
+    </aside>
+  </div>
+</AppLayout>
+
+<script>
+  import { api, sesion } from '../lib/api';
+  import { icon } from '../lib/icons';
+  import { TIPOS } from '../lib/config';
+  import { $, hoyISO, toast, vacio, qs, esc } from '../lib/ui';
+  import { tarjetaEvento, type Evento } from '../lib/eventos';
+  import { activarAccionesTarjeta } from '../lib/acciones';
+  import { t, t as tr } from '../lib/i18n';
+
+  if (qs('bienvenida')) toast(`¡Bienvenido(a), ${sesion.usuario()?.nombres}! Tu cuenta fue creada.`);
+
+  async function cargar() {
+    const [s, eventos] = await Promise.all([api('/stats'), api<Evento[]>(`/eventos?desde=${hoyISO()}`)]);
+    const admin = sesion.esAdmin();
+    const tarjeta = (tituloEs: string, valor: number, ic: string, color: string, extra = '', href = '#') =>
+      `<a href="${href}" class="card relative overflow-hidden p-5 transition hover:shadow-md">
+        <div class="flex items-center gap-4">
+          <span class="flex h-14 w-14 items-center justify-center rounded-2xl ${color}">${icon(ic, 'w-7 h-7')}</span>
+          <div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">${t(tituloEs)}</p><p class="text-3xl font-extrabold text-navy-900 dark:text-white">${valor.toLocaleString('es-PE')}</p></div>
+          ${extra}
+        </div>
+      </a>`;
+    $('#stats').innerHTML = [
+      tarjeta('Eventos activos', s.activos, 'calendar', 'bg-blue-100 text-blue-600 dark:bg-blue-500/15', '', '/eventos'),
+      tarjeta('Participantes', s.participantes, 'users', 'bg-brand-100 text-brand-600 dark:bg-brand-500/15', '', '/participantes'),
+      tarjeta('Próximos eventos', s.proximos, 'calendarPlus', 'bg-purple-100 text-purple-600 dark:bg-purple-500/15', '', '/calendario'),
+      admin
+        ? tarjeta('Reclamos abiertos', s.reclamos, 'message', 'bg-pink-100 text-pink-600 dark:bg-pink-500/15', '', '/reclamos')
+        : tarjeta('Mis reclamos abiertos', s.reclamos, 'message', 'bg-pink-100 text-pink-600 dark:bg-pink-500/15', '', '/reclamos'),
+    ].join('');
+
+    const max = Math.max(1, ...Object.values<number>(s.porTipo));
+    $('#por-tipo').innerHTML = Object.entries(TIPOS).map(([k, t]) => {
+      const n = s.porTipo[k] ?? 0;
+      return `<li><a href="/eventos?tipo=${k}" class="block">
+        <div class="mb-1 flex items-center justify-between text-sm"><span class="flex items-center gap-2 font-semibold ${t.text}">${icon(t.icon, 'w-4 h-4')}${esc(tr(t.plural))}</span><span class="font-bold">${n}</span></div>
+        <div class="h-2 rounded-full bg-slate-100 dark:bg-white/10"><div class="h-2 rounded-full" style="width:${(n / max) * 100}%;background:${t.color}"></div></div></a></li>`;
+    }).join('');
+
+    const prox = eventos.filter((e) => !['cancelado', 'finalizado'].includes(e.estado)).slice(0, 6);
+    $('#proximos').innerHTML = prox.length ? prox.map(tarjetaEvento).join('') : `<div class="card md:col-span-3">${vacio('Aún no hay eventos programados. ¡Crea el primero!', 'calendar')}</div>`;
+  }
+
+  activarAccionesTarjeta($('#proximos'), cargar);
+  cargar().catch((e) => toast(e.message, 'error'));
+</script>

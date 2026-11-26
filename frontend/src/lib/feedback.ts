@@ -1,0 +1,135 @@
+// =====================================================================
+//  Retroalimentación multimodal (sonido + vibración) de AylluPlay
+//  - Sonidos generados con Web Audio API (sin archivos de audio)
+//  - Vibración con Vibration API (Chrome Android)
+//  - Respeta las preferencias del usuario (WCAG 1.4.2)
+// =====================================================================
+
+export type Estado = 'exito' | 'error' | 'cancelacion' | 'progreso';
+export type Prefs = { sonido: boolean; vibracion: boolean; volumen: number };
+
+const K = 'ap_feedback';
+const PREFS_BASE: Prefs = { sonido: true, vibracion: true, volumen: 0.3 };
+
+export function leerPrefs(): Prefs {
+  try { return { ...PREFS_BASE, ...JSON.parse(localStorage.getItem(K) ?? '{}') }; } catch { return { ...PREFS_BASE }; }
+}
+export function guardarPrefs(p: Partial<Prefs>) {
+  const nuevas = { ...leerPrefs(), ...p };
+  try { localStorage.setItem(K, JSON.stringify(nuevas)); } catch {}
+  document.dispatchEvent(new CustomEvent('feedback-prefs', { detail: nuevas }));
+  return nuevas;
+}
+
+// ---------- Matriz de firmas (documentación usada también por la página de laboratorio) ----------
+export const FIRMAS: Record<Estado, { nombre: string; sonido: string; haptico: number[]; hapticoTxt: string; mapeo: string; icono: string; color: string }> = {
+  exito: {
+    nombre: 'Éxito',
+    sonido: 'Intervalo ascendente de quinta justa Do5 (523 Hz) → Sol5 (784 Hz). Onda senoidal, 2 notas de 100 y 140 ms (≈ 250 ms).',
+    haptico: [40],
+    hapticoTxt: '1 pulso corto de 40 ms',
+    mapeo: 'Lo que sube = logro / afirmación',
+    icono: 'checkCircle',
+    color: 'emerald',
+  },
+  error: {
+    nombre: 'Error',
+    sonido: 'Grave y disonante: La3 + La♯3 (220 + 233 Hz, segunda menor) que caen a Mi3 (165 Hz). Onda cuadrada (áspera), 450 ms.',
+    haptico: [200, 100, 200, 100, 200],
+    hapticoTxt: '3 pulsos largos de 200 ms con pausas de 100 ms (≈ 800 ms)',
+    mapeo: 'Grave + disonancia = alerta / problema',
+    icono: 'alert',
+    color: 'rose',
+  },
+  cancelacion: {
+    nombre: 'Cancelación',
+    sonido: 'Glissando descendente suave y consonante Sol4 (392 Hz) → Do4 (262 Hz). Onda triangular, volumen 50 %, 350 ms.',
+    haptico: [80, 120, 80],
+    hapticoTxt: '2 pulsos medios de 80 ms con pausa de 120 ms',
+    mapeo: 'Baja sin aspereza = "se deshizo", neutro',
+    icono: 'x',
+    color: 'slate',
+  },
+  progreso: {
+    nombre: 'Progreso',
+    sonido: 'Tic agudo Do6 (1047 Hz), 30 ms, onda triangular, volumen 25 %, repetido cada 500 ms mientras dura la tarea.',
+    haptico: [15],
+    hapticoTxt: 'Micro-pulso de 15 ms en cada tic (cada 500 ms)',
+    mapeo: 'Ritmo constante = "sigue trabajando"',
+    icono: 'refresh',
+    color: 'blue',
+  },
+};
+
+// ---------- Motor de audio ----------
+let ctx: AudioContext | null = null;
+function audio() {
+  if (!ctx) {
+    const AC = window.AudioContext ?? (window as any).webkitAudioContext;
+    if (!AC) return null;
+    ctx = new AC();
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  return ctx;
+}
+
+function tono(frecuencias: number | number[], inicio: number, dur: number, tipo: OscillatorType, vol = 1, frecFinal?: number) {
+  const p = leerPrefs();
+  if (!p.sonido || p.volumen <= 0) return;
+  const ac = audio();
+  if (!ac) return;
+  const t = ac.currentTime + inicio;
+  for (const f of ([] as number[]).concat(frecuencias)) {
+    const osc = ac.createOscillator();
+    const gan = ac.createGain();
+    osc.type = tipo;
+    osc.frequency.setValueAtTime(f, t);
+    if (frecFinal) osc.frequency.exponentialRampToValueAtTime(frecFinal * (f / ([] as number[]).concat(frecuencias)[0]), t + dur);
+    // envolvente: ataque de 10 ms y caída exponencial (evita "clics")
+    gan.gain.setValueAtTime(0.0001, t);
+    gan.gain.exponentialRampToValueAtTime(Math.max(0.0002, p.volumen * vol), t + 0.01);
+    gan.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    osc.connect(gan).connect(ac.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+}
+
+function vibrar(patron: number[]) {
+  if (!leerPrefs().vibracion) return;
+  try { navigator.vibrate?.(patron); } catch {}
+}
+
+export const soportaVibracion = () => typeof navigator !== 'undefined' && 'vibrate' in navigator;
+
+// ---------- API pública ----------
+export const feedback = {
+  exito() {
+    tono(523.25, 0, 0.1, 'sine');
+    tono(783.99, 0.11, 0.14, 'sine');
+    vibrar(FIRMAS.exito.haptico);
+  },
+  error() {
+    tono([220, 233.08], 0, 0.45, 'square', 0.45, 164.81);
+    vibrar(FIRMAS.error.haptico);
+  },
+  cancelacion() {
+    tono(392, 0, 0.35, 'triangle', 0.5, 261.63);
+    vibrar(FIRMAS.cancelacion.haptico);
+  },
+  tic() {
+    tono(1046.5, 0, 0.03, 'triangle', 0.25);
+    vibrar(FIRMAS.progreso.haptico);
+  },
+  /** Inicia los tics de progreso; devuelve una función para detenerlos */
+  progreso(): () => void {
+    feedback.tic();
+    const id = window.setInterval(() => feedback.tic(), 500);
+    return () => window.clearInterval(id);
+  },
+  /** Reproduce un estado por nombre (para pruebas). Progreso dura `msProgreso`. */
+  reproducir(e: Estado, msProgreso = 2000) {
+    if (e === 'progreso') { const parar = feedback.progreso(); window.setTimeout(parar, msProgreso); }
+    else feedback[e]();
+  },
+};

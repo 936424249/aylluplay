@@ -1,0 +1,9 @@
+---
+import Icon from './Icon.astro';
+interface Props { class?: string }
+const { class: cls = 'btn-ghost' } = Astro.props;
+---
+<button type="button" class={cls} data-tema-toggle data-tema-icono aria-label="Cambiar tema claro/oscuro" title="Tema claro / oscuro">
+  <span class="ic-luna"><Icon name="moon" /></span>
+  <span class="ic-sol hidden"><Icon name="sun" /></span>
+</button>

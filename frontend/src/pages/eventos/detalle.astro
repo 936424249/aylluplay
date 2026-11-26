@@ -1,0 +1,193 @@
+---
+import AppLayout from '../../layouts/AppLayout.astro';
+import Icon from '../../components/Icon.astro';
+import ModalReprogramar from '../../components/ModalReprogramar.astro';
+import { ESTADOS_EVENTO } from '../../lib/config';
+---
+<AppLayout titulo="Detalle del evento" activo="eventos">
+  <a href="/eventos" class="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-navy-600 hover:underline dark:text-brand-400"><Icon name="chevronLeft" class="w-4 h-4" />Volver a eventos</a>
+  <div id="cargando" class="skeleton h-96"></div>
+
+  <div id="contenido-evento" class="hidden"><div class="grid gap-6 xl:grid-cols-[1fr_360px]">
+    <div class="space-y-6">
+      <section class="card overflow-hidden">
+        <div id="d-portada" class="relative"></div>
+        <div class="p-6">
+          <div id="d-badges" class="mb-3 flex flex-wrap gap-2"></div>
+          <h1 id="d-nombre" class="text-3xl font-extrabold text-navy-900 dark:text-white"></h1>
+          <p id="d-desc" class="mt-3 whitespace-pre-line text-slate-600 dark:text-slate-300"></p>
+          <dl class="mt-6 grid gap-4 sm:grid-cols-2">
+            <div class="flex gap-3"><span class="rounded-xl bg-brand-50 p-2.5 text-brand-600 dark:bg-brand-500/10"><Icon name="calendar" /></span><div><dt class="text-xs text-slate-500">Fecha</dt><dd id="d-fecha" class="font-semibold"></dd></div></div>
+            <div class="flex gap-3"><span class="rounded-xl bg-brand-50 p-2.5 text-brand-600 dark:bg-brand-500/10"><Icon name="clock" /></span><div><dt class="text-xs text-slate-500">Horario</dt><dd id="d-hora" class="font-semibold"></dd></div></div>
+            <div class="flex gap-3"><span class="rounded-xl bg-brand-50 p-2.5 text-brand-600 dark:bg-brand-500/10"><Icon name="mapPin" /></span><div><dt class="text-xs text-slate-500">Lugar</dt><dd id="d-lugar" class="font-semibold"></dd></div></div>
+            <div class="flex gap-3"><span class="rounded-xl bg-brand-50 p-2.5 text-brand-600 dark:bg-brand-500/10"><Icon name="calendarPlus" /></span><div><dt class="text-xs text-slate-500">Cierre de inscripciones</dt><dd id="d-cierre" class="font-semibold"></dd></div></div>
+          </dl>
+          <div class="mt-6">
+            <div class="flex justify-between text-sm font-semibold"><span>Ocupación</span><span id="d-oc-txt"></span></div>
+            <div class="mt-1.5 h-2.5 rounded-full bg-slate-100 dark:bg-white/10"><div id="d-oc" class="h-2.5 rounded-full bg-brand-500"></div></div>
+          </div>
+        </div>
+      </section>
+
+      <div class="grid gap-6 lg:grid-cols-2">
+        <section class="card p-5">
+          <div class="mb-3 flex items-center justify-between"><h2 class="card-title"><Icon name="team" class="w-5 h-5 text-brand-500" />Equipos (<span id="n-eq">0</span>)</h2><a id="link-equipos" class="text-sm font-semibold text-navy-600 hover:underline dark:text-brand-400">Gestionar</a></div>
+          <ul id="d-equipos" class="divide-y divide-slate-100 dark:divide-white/5"></ul>
+        </section>
+        <section class="card p-5">
+          <div class="mb-3 flex items-center justify-between"><h2 class="card-title"><Icon name="users" class="w-5 h-5 text-brand-500" />Últimos inscritos</h2><a id="link-part" class="text-sm font-semibold text-navy-600 hover:underline dark:text-brand-400">Ver todos</a></div>
+          <ul id="d-part" class="divide-y divide-slate-100 dark:divide-white/5"></ul>
+        </section>
+      </div>
+
+      <section id="sec-partidos" class="card hidden p-5">
+        <h2 class="card-title mb-3"><Icon name="ball" class="w-5 h-5 text-brand-500" />Programación de partidos</h2>
+        <div class="overflow-x-auto"><table class="tabla"><thead><tr><th>Jornada</th><th>Fecha</th><th>Local</th><th class="text-center">Resultado</th><th>Visitante</th></tr></thead><tbody id="d-partidos"></tbody></table></div>
+      </section>
+    </div>
+
+    <aside class="space-y-6">
+      <section class="card p-5">
+        <h2 class="card-title mb-4"><Icon name="sliders" class="w-5 h-5 text-brand-500" />Acciones</h2>
+        <div class="grid gap-2">
+          <a id="a-inscribir" class="btn-primary"><Icon name="userPlus" class="w-4 h-4" />Inscribir participante</a>
+          <a id="a-equipo" class="btn-outline"><Icon name="team" class="w-4 h-4" />Registrar equipo</a>
+          <button id="a-ics" class="btn-outline"><Icon name="download" class="w-4 h-4" />Agregar a mi calendario</button>
+          <button id="a-mapa" class="btn-outline"><Icon name="map" class="w-4 h-4" />Ver en mapa</button>
+          <button id="a-compartir" class="btn-outline"><Icon name="share" class="w-4 h-4" />Compartir</button>
+          <a id="a-reclamo" class="btn-outline"><Icon name="message" class="w-4 h-4" />Enviar observación</a>
+        </div>
+      </section>
+
+      <section class="card solo-admin border-brand-200 p-5 dark:border-brand-500/30">
+        <h2 class="card-title mb-4"><Icon name="shield" class="w-5 h-5 text-brand-500" />Administración</h2>
+        <label for="nuevo-estado" class="label">Estado del evento</label>
+        <div class="flex gap-2">
+          <select id="nuevo-estado" class="input">{Object.entries(ESTADOS_EVENTO).map(([k, e]) => <option value={k}>{e.label}</option>)}</select>
+          <button id="a-estado" class="btn-navy">Aplicar</button>
+        </div>
+        <div class="mt-4 grid gap-2">
+          <a id="a-editar" class="btn-primary"><Icon name="edit" class="w-4 h-4" />Editar evento</a>
+          <button id="a-reprogramar" class="btn-outline"><Icon name="calendar" class="w-4 h-4" />Reprogramar</button>
+          <button id="a-eliminar" class="btn-outline !text-rose-600 hover:!border-rose-400"><Icon name="trash" class="w-4 h-4" />Eliminar evento</button>
+        </div>
+      </section>
+
+      <section class="card p-5">
+        <h2 class="card-title mb-3"><Icon name="phone" class="w-5 h-5 text-brand-500" />Contacto</h2>
+        <p id="d-contacto" class="font-semibold"></p>
+        <div class="mt-3 grid gap-2">
+          <a id="d-wsp" target="_blank" rel="noopener" class="btn-outline !justify-start"><Icon name="whatsapp" class="w-4 h-4 text-emerald-600" /><span id="d-tel"></span></a>
+          <a id="d-mail" class="btn-outline !justify-start"><Icon name="mail" class="w-4 h-4" /><span id="d-email" class="truncate"></span></a>
+        </div>
+        <p class="mt-3 text-xs text-slate-500">Registrado por <b id="d-creador"></b></p>
+      </section>
+    </aside>
+  </div></div>
+  <ModalReprogramar />
+</AppLayout>
+
+<script>
+  import { api, imagenUrl, sesion } from '../../lib/api';
+  import { ESTADOS_PART } from '../../lib/config';
+  import { $, esc, toast, confirmar, qs, rangoFechas, hora, fecha, badgeTipo, badgeEstadoEvento, portada, vacio, avatar, badge, conCarga } from '../../lib/ui';
+  import { ocupacion, type Evento } from '../../lib/eventos';
+  import { abrirReprogramar } from '../../lib/reprogramar';
+
+  const id = qs('id');
+  let ev: Evento;
+
+  async function cargar() {
+    if (!id) { location.href = '/eventos'; return; }
+    try {
+      ev = await api<Evento>(`/eventos/${id}`);
+    } catch (e) {
+      $('#cargando').outerHTML = `<div class="card">${vacio((e as Error).message, 'alert')}</div>`;
+      return;
+    }
+    const [equipos, part, partidos] = await Promise.all([
+      api<any[]>(`/equipos?evento_id=${id}`),
+      api<{ data: any[]; total: number }>(`/participantes?evento_id=${id}&limit=6`),
+      api<any[]>(`/partidos?evento_id=${id}`),
+    ]);
+    document.title = `${ev.nombre} · AylluPlay`;
+    const img = imagenUrl(ev.imagen);
+    $('#d-portada').innerHTML = img ? `<img src="${esc(img)}" alt="" class="h-72 w-full object-cover" />` : portada(ev.tipo, 'h-72');
+    $('#d-badges').innerHTML = badgeTipo(ev.tipo) + badgeEstadoEvento(ev.estado) + (ev.registro_publico ? badge('Registro público', 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300', 'users') : '');
+    $('#d-nombre').textContent = ev.nombre;
+    $('#d-desc').textContent = ev.descripcion;
+    $('#d-fecha').textContent = rangoFechas(ev.fecha_inicio, ev.fecha_fin);
+    $('#d-hora').textContent = `${hora(ev.hora_inicio)} – ${hora(ev.hora_fin)}`;
+    $('#d-lugar').textContent = ev.lugar;
+    $('#d-cierre').textContent = ev.cierre_inscripciones ? fecha(ev.cierre_inscripciones, true) : 'Sin fecha de cierre';
+    const oc = ocupacion(ev);
+    $('#d-oc-txt').textContent = `${oc.usado} / ${oc.total} ${ev.unidad_capacidad} (${oc.pct}%)`;
+    $('#d-oc').style.width = `${oc.pct}%`;
+
+    $('#n-eq').textContent = String(equipos.length);
+    $('#d-equipos').innerHTML = equipos.length
+      ? equipos.map((q) => `<li class="flex items-center gap-3 py-2.5">${avatar(q.nombre)}<div class="flex-1"><p class="text-sm font-semibold">${esc(q.nombre)}</p><p class="text-xs text-slate-500">${q.integrantes} / ${q.max_jugadores} integrantes</p></div></li>`).join('')
+      : vacio('Sin equipos registrados', 'team');
+    $('#d-part').innerHTML = part.data.length
+      ? part.data.map((p) => `<li class="flex items-center gap-3 py-2.5">${avatar(p.nombres + ' ' + p.apellidos)}<div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold">${esc(p.nombres)} ${esc(p.apellidos)}</p><p class="text-xs text-slate-500">${esc(p.equipo ?? 'Individual')}</p></div>${badge(ESTADOS_PART[p.estado].label, ESTADOS_PART[p.estado].cls)}</li>`).join('')
+      : vacio('Aún no hay inscritos', 'users');
+    $('#sec-partidos').classList.toggle('hidden', !partidos.length);
+    $('#d-partidos').innerHTML = partidos.map((m) => `<tr><td>J${m.jornada}</td><td class="whitespace-nowrap">${fecha(m.fecha)} · ${hora(m.hora)}</td><td class="font-semibold">${esc(m.local)}</td><td class="text-center font-extrabold">${m.jugado ? `${m.goles_local} - ${m.goles_visitante}` : '<span class="text-slate-400">vs</span>'}</td><td class="font-semibold">${esc(m.visitante)}</td></tr>`).join('');
+
+    $<HTMLAnchorElement>('#a-inscribir').href = `/participantes?evento=${id}&nuevo=1`;
+    $<HTMLAnchorElement>('#a-equipo').href = `/equipos?evento=${id}&nuevo=1`;
+    $<HTMLAnchorElement>('#link-equipos').href = `/equipos?evento=${id}`;
+    $<HTMLAnchorElement>('#link-part').href = `/participantes?evento=${id}`;
+    $<HTMLAnchorElement>('#a-reclamo').href = `/reclamos?evento=${id}`;
+    $<HTMLAnchorElement>('#a-editar').href = `/eventos/editar?id=${id}`;
+    $<HTMLSelectElement>('#nuevo-estado').value = ev.estado;
+    $('#d-contacto').textContent = ev.contacto_nombre;
+    $('#d-tel').textContent = ev.contacto_telefono;
+    $<HTMLAnchorElement>('#d-wsp').href = `https://wa.me/51${ev.contacto_telefono}?text=${encodeURIComponent('Hola, consulto por el evento ' + ev.nombre)}`;
+    $('#d-email').textContent = ev.contacto_email;
+    $<HTMLAnchorElement>('#d-mail').href = `mailto:${ev.contacto_email}?subject=${encodeURIComponent(ev.nombre)}`;
+    $('#d-creador').textContent = ev.creador;
+    const cerrado = ['finalizado', 'cancelado'].includes(ev.estado);
+    $('#a-inscribir').classList.toggle('pointer-events-none', cerrado && !sesion.esAdmin());
+    $('#a-inscribir').classList.toggle('opacity-50', cerrado && !sesion.esAdmin());
+
+    $('#cargando').classList.add('hidden');
+    $('#contenido-evento').classList.remove('hidden');
+  }
+
+  $('#a-mapa').addEventListener('click', () => window.open(`https://www.google.com/maps/search/${encodeURIComponent(ev.lugar)}`, '_blank', 'noopener'));
+  $('#a-compartir').addEventListener('click', async () => {
+    const data = { title: ev.nombre, text: `${ev.nombre} – ${rangoFechas(ev.fecha_inicio, ev.fecha_fin)} en ${ev.lugar}`, url: location.href };
+    if (navigator.share) { try { await navigator.share(data); } catch {} }
+    else { await navigator.clipboard.writeText(`${data.text}\n${data.url}`); toast('Enlace copiado al portapapeles'); }
+  });
+  $('#a-ics').addEventListener('click', () => {
+    const f = (d: string, h: string) => d.replace(/-/g, '') + 'T' + h.slice(0, 5).replace(':', '') + '00';
+    const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AylluPlay//ES', 'BEGIN:VEVENT', `UID:evento-${ev.id}@aylluplay`,
+      `DTSTART;TZID=America/Lima:${f(ev.fecha_inicio, ev.hora_inicio)}`, `DTEND;TZID=America/Lima:${f(ev.fecha_fin, ev.hora_fin)}`,
+      `SUMMARY:${ev.nombre}`, `LOCATION:${ev.lugar}`, `DESCRIPTION:${ev.descripcion.replace(/\n/g, ' ')}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar' }));
+    a.download = `${ev.nombre.replace(/[^\w]+/g, '_')}.ics`;
+    a.click();
+    toast('Archivo de calendario descargado');
+  });
+  $('#a-estado').addEventListener('click', (e) => conCarga(e.currentTarget as HTMLButtonElement, async () => {
+    try {
+      await api(`/eventos/${id}/estado`, { method: 'PATCH', body: { estado: $<HTMLSelectElement>('#nuevo-estado').value } });
+      toast('Estado actualizado');
+      cargar();
+    } catch (err) { toast((err as Error).message, 'error'); }
+  }));
+  $('#a-reprogramar').addEventListener('click', () => abrirReprogramar(ev, cargar));
+  $('#a-eliminar').addEventListener('click', async () => {
+    if (!(await confirmar({ titulo: 'Eliminar evento', mensaje: `Se eliminará "${ev.nombre}" junto con sus participantes, equipos y partidos.`, boton: 'Sí, eliminar', peligro: true }))) return;
+    try {
+      await api(`/eventos/${id}`, { method: 'DELETE' });
+      sessionStorage.setItem('ap_flash', 'Evento eliminado');
+      location.href = '/eventos';
+    } catch (err) { toast((err as Error).message, 'error'); }
+  });
+
+  cargar();
+</script>

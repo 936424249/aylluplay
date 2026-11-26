@@ -1,0 +1,203 @@
+---
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+import { ESTADOS_RECLAMO } from '../lib/config';
+const tipos = [
+  { k: 'reclamo', t: 'Reclamo', d: 'Algo no funcionó como se esperaba', ic: 'alert', c: 'text-rose-500' },
+  { k: 'observacion', t: 'Observación', d: 'Un detalle a corregir o revisar', ic: 'eye', c: 'text-blue-500' },
+  { k: 'sugerencia', t: 'Sugerencia', d: 'Una idea para mejorar', ic: 'star', c: 'text-amber-500' },
+];
+---
+<AppLayout titulo="Reclamos y observaciones" activo="reclamos">
+  <div class="mb-6 flex items-center gap-3">
+    <span class="rounded-2xl bg-pink-100 p-3 text-pink-600 dark:bg-pink-500/15"><Icon name="message" class="w-7 h-7" /></span>
+    <div>
+      <h1 class="text-3xl font-extrabold text-navy-900 dark:text-white">Reclamos y observaciones</h1>
+      <p class="text-slate-500 dark:text-slate-400"><span class="solo-usuario">Cuéntanos qué pasó; el administrador responderá aquí mismo.</span><span class="solo-admin">Atiende y responde los casos enviados por los usuarios.</span></p>
+    </div>
+  </div>
+
+  <div id="stats" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
+
+  <div class="grid gap-6 xl:grid-cols-[420px_1fr]">
+    <section class="card self-start p-6">
+      <h2 class="card-title mb-5"><Icon name="send" class="w-5 h-5 text-brand-500" />Nuevo caso</h2>
+      <form id="form-reclamo" class="space-y-3">
+        <fieldset>
+          <legend class="label req">Tipo</legend>
+          <div class="grid gap-2">
+            {tipos.map((t, i) => (
+              <label class="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-slate-200 p-3 transition has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 dark:border-white/10 dark:has-[:checked]:bg-brand-500/10">
+                <input type="radio" name="tipo" value={t.k} class="sr-only" checked={i === 0} />
+                <span class={t.c}><Icon name={t.ic} class="w-6 h-6" /></span>
+                <span><b class="block text-sm text-navy-900 dark:text-white">{t.t}</b><span class="text-xs text-slate-500">{t.d}</span></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <div>
+          <label for="evento_id" class="label">Evento relacionado</label>
+          <select id="evento_id" name="evento_id" class="input"></select>
+          <p class="field-error" data-error="evento_id"></p>
+        </div>
+        <div>
+          <label for="prioridad" class="label">Prioridad</label>
+          <select id="prioridad" name="prioridad" class="input"><option value="baja">Baja</option><option value="media" selected>Media</option><option value="alta">Alta</option></select>
+        </div>
+        <div>
+          <label for="asunto" class="label req">Asunto</label>
+          <input id="asunto" name="asunto" class="input" maxlength="120" placeholder="Resume tu caso en una línea" />
+          <div class="flex justify-between"><p class="field-error" data-error="asunto"></p><span id="c-asunto" class="mt-1 text-xs text-slate-400">0/120</span></div>
+        </div>
+        <div>
+          <label for="descripcion" class="label req">Descripción</label>
+          <textarea id="descripcion" name="descripcion" rows="5" maxlength="1000" class="input" placeholder="Explica con detalle qué ocurrió, cuándo y dónde..."></textarea>
+          <div class="flex justify-between"><p class="field-error" data-error="descripcion"></p><span id="c-desc" class="mt-1 text-xs text-slate-400">0/1000</span></div>
+        </div>
+        <button id="btn-enviar" type="submit" class="btn-primary w-full !py-3"><Icon name="send" class="w-4 h-4" />Enviar</button>
+      </form>
+    </section>
+
+    <section>
+      <div class="card mb-4 grid gap-3 p-4 md:grid-cols-[2fr_1fr_1fr]">
+        <div class="relative">
+          <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" class="w-4 h-4" /></span>
+          <input id="f-q" type="search" class="input pl-10" placeholder="Buscar por asunto o descripción..." />
+        </div>
+        <select id="f-estado" class="input" aria-label="Estado"><option value="">Todos los estados</option>{Object.entries(ESTADOS_RECLAMO).map(([k, e]) => <option value={k}>{e.label}</option>)}</select>
+        <select id="f-tipo" class="input" aria-label="Tipo"><option value="">Todos los tipos</option>{tipos.map((t) => <option value={t.k}>{t.t}</option>)}</select>
+      </div>
+      <h2 class="mb-3 text-lg font-bold"><span class="solo-usuario">Mis casos</span><span class="solo-admin">Todos los casos</span> (<span id="n-casos">0</span>)</h2>
+      <ul id="lista" class="space-y-4"></ul>
+    </section>
+  </div>
+
+  <dialog id="modal-responder" class="modal">
+    <form id="form-responder">
+      <div class="modal-head"><h3 class="card-title"><Icon name="message" class="w-5 h-5 text-brand-500" />Responder caso</h3><button type="button" class="btn-ghost" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
+      <div class="modal-body space-y-3">
+        <div id="mr-caso" class="rounded-xl bg-slate-50 p-4 text-sm dark:bg-white/5"></div>
+        <div><label for="mr-estado" class="label req">Estado</label><select id="mr-estado" name="estado" class="input">{Object.entries(ESTADOS_RECLAMO).map(([k, e]) => <option value={k}>{e.label}</option>)}</select></div>
+        <div><label for="mr-resp" class="label">Respuesta al usuario</label><textarea id="mr-resp" name="respuesta" rows="4" maxlength="1000" class="input" placeholder="Explica la solución o el motivo..."></textarea><p class="field-error" data-error="respuesta"></p></div>
+      </div>
+      <div class="modal-foot"><button type="button" class="btn-outline" data-cerrar>Cancelar</button><button id="mr-guardar" type="submit" class="btn-primary"><Icon name="send" class="w-4 h-4" />Guardar respuesta</button></div>
+    </form>
+  </dialog>
+</AppLayout>
+
+<script>
+  import { api, sesion, ApiError } from '../lib/api';
+  import { icon } from '../lib/icons';
+  import { ESTADOS_RECLAMO } from '../lib/config';
+  import { $, esc, toast, confirmar, conCarga, qs, fechaHora, badge, vacio, abrirModal, cerrarModal, avatar } from '../lib/ui';
+  import { Validador, R } from '../lib/validacion';
+  import { llenarEventos } from '../lib/selector';
+
+  const admin = sesion.esAdmin();
+  let casos: any[] = [];
+  let actual: any = null;
+  const TIPO: Record<string, [string, string, string]> = {
+    reclamo: ['Reclamo', 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300', 'alert'],
+    observacion: ['Observación', 'bg-blue-100 text-blue-700 dark:bg-blue-500/15 dark:text-blue-300', 'eye'],
+    sugerencia: ['Sugerencia', 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', 'star'],
+  };
+  const PRIO: Record<string, string> = { baja: 'text-slate-500', media: 'text-amber-600', alta: 'text-rose-600' };
+
+  async function cargar() {
+    casos = await api<any[]>('/reclamos');
+    const n = (e: string) => casos.filter((c) => c.estado === e).length;
+    const card = (t: string, v: number, ic: string, c: string) => `<div class="card flex items-center gap-4 p-4"><span class="flex h-12 w-12 items-center justify-center rounded-2xl ${c}">${icon(ic, 'w-6 h-6')}</span><div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">${t}</p><p class="text-3xl font-extrabold">${v}</p></div></div>`;
+    $('#stats').innerHTML = card('Pendientes', n('pendiente'), 'clock', 'bg-amber-100 text-amber-600 dark:bg-amber-500/15')
+      + card('En revisión', n('en_revision'), 'eye', 'bg-blue-100 text-blue-600 dark:bg-blue-500/15')
+      + card('Resueltos', n('resuelto'), 'checkCircle', 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15')
+      + card('Rechazados', n('rechazado'), 'x', 'bg-rose-100 text-rose-600 dark:bg-rose-500/15');
+    pintar();
+  }
+
+  function pintar() {
+    const q = $<HTMLInputElement>('#f-q').value.trim().toLowerCase(), est = $<HTMLSelectElement>('#f-estado').value, tp = $<HTMLSelectElement>('#f-tipo').value;
+    const l = casos.filter((c) => (!est || c.estado === est) && (!tp || c.tipo === tp) && (!q || `${c.asunto} ${c.descripcion}`.toLowerCase().includes(q)));
+    $('#n-casos').textContent = String(l.length);
+    $('#lista').innerHTML = l.length ? l.map((c) => `<li class="card p-5">
+      <div class="flex flex-wrap items-center gap-2">${badge(TIPO[c.tipo][0], TIPO[c.tipo][1], TIPO[c.tipo][2])}${badge(ESTADOS_RECLAMO[c.estado].label, ESTADOS_RECLAMO[c.estado].cls)}
+        <span class="flex items-center gap-1 text-xs font-semibold ${PRIO[c.prioridad]}">${icon('flag', 'w-3.5 h-3.5')}Prioridad ${c.prioridad}</span>
+        <span class="ml-auto text-xs text-slate-500">#${c.id} · ${esc(fechaHora(c.creado_en))}</span></div>
+      <h3 class="mt-3 text-lg font-bold text-navy-900 dark:text-white">${esc(c.asunto)}</h3>
+      <p class="mt-1 text-sm whitespace-pre-line text-slate-600 dark:text-slate-300">${esc(c.descripcion)}</p>
+      <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
+        ${c.evento ? `<a href="/eventos/detalle?id=${c.evento_id}" class="flex items-center gap-1 hover:underline">${icon('calendar', 'w-3.5 h-3.5')}${esc(c.evento)}</a>` : ''}
+        ${admin ? `<span class="flex items-center gap-1.5">${avatar(c.usuario, 'w-5 h-5 text-[8px]')}${esc(c.usuario)} · ${esc(c.email)}</span>` : ''}
+      </div>
+      ${c.respuesta ? `<div class="mt-4 rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-3 text-sm dark:bg-emerald-500/10"><p class="mb-1 flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">${icon('shield', 'w-4 h-4')}Respuesta del administrador${c.respondido_en ? ` · <span class="font-normal">${esc(fechaHora(c.respondido_en))}</span>` : ''}</p><p class="whitespace-pre-line text-slate-700 dark:text-slate-200">${esc(c.respuesta)}</p></div>`
+        : `<p class="mt-4 flex items-center gap-1.5 text-xs text-slate-500">${icon('clock', 'w-3.5 h-3.5')}Esperando respuesta del administrador</p>`}
+      ${admin ? `<div class="mt-4 flex justify-end gap-2"><button class="btn-outline btn-sm !text-rose-600" data-borrar="${c.id}">${icon('trash', 'w-4 h-4')}Eliminar</button><button class="btn-primary btn-sm" data-responder="${c.id}">${icon('message', 'w-4 h-4')}${c.respuesta ? 'Editar respuesta' : 'Responder'}</button></div>` : ''}
+    </li>`).join('') : `<li class="card">${vacio(casos.length ? 'Ningún caso coincide con los filtros' : 'Aún no hay casos registrados', 'message')}</li>`;
+  }
+
+  // Crear
+  const form = $<HTMLFormElement>('#form-reclamo');
+  const v = new Validador(form, {
+    asunto: [R.requerido('Escribe el asunto'), R.min(5, 'El asunto debe tener al menos 5 caracteres'), R.max(120)],
+    descripcion: [R.requerido('Describe tu caso'), R.min(15, 'Describe tu caso con al menos 15 caracteres'), R.max(1000)],
+  });
+  const contador = (inp: string, out: string, max: number) => $(inp).addEventListener('input', () => ($(out).textContent = `${$<HTMLInputElement>(inp).value.length}/${max}`));
+  contador('#asunto', '#c-asunto', 120);
+  contador('#descripcion', '#c-desc', 1000);
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!v.validarTodo()) return;
+    const body = Object.fromEntries(new FormData(form));
+    await conCarga($<HTMLButtonElement>('#btn-enviar'), async () => {
+      try {
+        const r = await api<{ id: number }>('/reclamos', { method: 'POST', body });
+        toast(`Caso #${r.id} enviado. Te responderemos pronto.`);
+        form.reset();
+        v.limpiar();
+        $('#c-asunto').textContent = '0/120'; $('#c-desc').textContent = '0/1000';
+        cargar();
+      } catch (err) { if (err instanceof ApiError) v.errores(err.errores); toast((err as Error).message, 'error'); }
+    });
+  });
+
+  // Responder / eliminar (admin)
+  const fr = $<HTMLFormElement>('#form-responder');
+  const vr = new Validador(fr, {
+    respuesta: [(val, f) => ['resuelto', 'rechazado'].includes((f.estado as HTMLSelectElement).value) && !val.trim() ? 'Escribe una respuesta para cerrar el caso' : null, (val) => (val.trim() && val.trim().length < 5 ? 'Mínimo 5 caracteres' : null)],
+  });
+  $('#lista').addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    const r = t.closest<HTMLElement>('[data-responder]');
+    if (r) {
+      actual = casos.find((c) => String(c.id) === r.dataset.responder);
+      vr.limpiar();
+      $('#mr-caso').innerHTML = `<b>${esc(actual.asunto)}</b><p class="mt-1 text-slate-600 dark:text-slate-300">${esc(actual.descripcion)}</p><p class="mt-2 text-xs text-slate-500">${esc(actual.usuario)}</p>`;
+      (fr.estado as HTMLSelectElement).value = actual.estado === 'pendiente' ? 'en_revision' : actual.estado;
+      (fr.respuesta as HTMLTextAreaElement).value = actual.respuesta ?? '';
+      abrirModal('modal-responder');
+    }
+    const b = t.closest<HTMLElement>('[data-borrar]');
+    if (b && (await confirmar({ titulo: 'Eliminar caso', mensaje: '¿Eliminar este reclamo u observación de forma permanente?', boton: 'Eliminar', peligro: true }))) {
+      try { await api(`/reclamos/${b.dataset.borrar}`, { method: 'DELETE' }); toast('Caso eliminado'); cargar(); } catch (err) { toast((err as Error).message, 'error'); }
+    }
+  });
+  fr.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!vr.validarTodo()) return;
+    await conCarga($<HTMLButtonElement>('#mr-guardar'), async () => {
+      try {
+        await api(`/reclamos/${actual.id}`, { method: 'PUT', body: Object.fromEntries(new FormData(fr)) });
+        cerrarModal('modal-responder');
+        toast('Respuesta guardada');
+        cargar();
+      } catch (err) { if (err instanceof ApiError) vr.errores(err.errores); toast((err as Error).message, 'error'); }
+    });
+  });
+
+  ['#f-q', '#f-estado', '#f-tipo'].forEach((s) => $(s).addEventListener('input', pintar));
+
+  (async () => {
+    await llenarEventos($<HTMLSelectElement>('#evento_id'), { vacio: 'General (sin evento específico)', preferido: qs('evento') });
+    await cargar();
+    if (qs('evento')) $<HTMLInputElement>('#asunto').focus();
+  })().catch((e) => toast(e.message, 'error'));
+</script>
