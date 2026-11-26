@@ -39,6 +39,8 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
       <div class="mb-3 flex flex-wrap items-center gap-2" role="tablist">
         <button class="chip-tab" role="tab" aria-selected="true" data-tab="lista"><Icon name="users" class="w-4 h-4" /><span>Participantes (<span id="n-part">0</span>)</span></button>
         <a id="tab-equipos" href="/equipos" class="chip-tab"><Icon name="team" class="w-4 h-4" /><span>Equipos (<span id="n-eq">0</span>)</span></a>
+        <!-- [Norman · Conductual] El usuario puede seguir el estado de lo que registró -->
+        <button id="btn-mias" type="button" class="chip-tab solo-usuario" aria-selected="false" aria-pressed="false"><Icon name="idCard" class="w-4 h-4" />Mis inscripciones</button>
         <button id="btn-csv" class="btn-outline btn-sm ml-auto"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar</button>
       </div>
 
@@ -80,7 +82,8 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
       <form id="form-part">
         <div class="modal-head"><h3 id="mp-titulo" class="card-title"><Icon name="userPlus" class="w-5 h-5 text-brand-500" />Agregar participante</h3><button type="button" class="btn-ghost" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
         <div class="modal-body grid gap-x-4 gap-y-2 sm:grid-cols-2">
-          <div class="sm:col-span-2"><label for="mp-evento" class="label req">Evento</label><select id="mp-evento" name="evento_id" class="input"></select><p class="field-error" data-error="evento_id"></p></div>
+          <p id="mp-aviso" class="mb-2 hidden items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800 sm:col-span-2 dark:bg-amber-500/10 dark:text-amber-200" role="status"></p>
+          <div class="sm:col-span-2"><label for="mp-evento" class="label req">Evento</label><select id="mp-evento" name="evento_id" class="input"></select><p class="hint solo-usuario">Los eventos con inscripciones cerradas o cupo lleno aparecen deshabilitados.</p><p class="field-error" data-error="evento_id"></p></div>
           <div><label for="mp-nombres" class="label req">Nombres</label><input id="mp-nombres" name="nombres" class="input" data-filtro="letras" maxlength="60" /><p class="field-error" data-error="nombres"></p></div>
           <div><label for="mp-apellidos" class="label req">Apellidos</label><input id="mp-apellidos" name="apellidos" class="input" data-filtro="letras" maxlength="60" /><p class="field-error" data-error="apellidos"></p></div>
           <div><label for="mp-dni" class="label req">DNI</label><input id="mp-dni" name="dni" class="input" data-filtro="digitos" inputmode="numeric" maxlength="8" placeholder="8 dígitos" /><p class="field-error" data-error="dni"></p></div>
@@ -92,12 +95,17 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
         <div class="modal-foot"><button type="button" class="btn-outline" data-cerrar>Cancelar</button><button id="mp-guardar" type="submit" class="btn-primary"><Icon name="save" class="w-4 h-4" />Registrar</button></div>
       </form>
     </div>
-    <div id="paso-ok" class="hidden px-6 py-10 text-center">
-      <span class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/30"><Icon name="check" class="w-10 h-10" /></span>
+    <!-- [Norman · Conductual + Reflexivo] Confirmación clara: qué pasó, en qué estado quedó, qué sigue y un comprobante -->
+    <div id="paso-ok" class="hidden px-6 py-8 text-center">
+      <span id="ok-icono" class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/30"><Icon name="check" class="w-10 h-10" /></span>
       <h3 class="mt-5 text-2xl font-extrabold text-navy-900 dark:text-white">¡Inscripción registrada!</h3>
       <p id="ok-texto" class="mt-2 text-slate-600 dark:text-slate-300"></p>
-      <div class="mt-6 flex justify-center gap-3">
-        <button type="button" class="btn-outline" data-cerrar><Icon name="eye" class="w-4 h-4" />Ver listado</button>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Código: <b id="ok-codigo" class="font-mono text-navy-900 dark:text-white"></b></p>
+      <ol id="ok-pasos" class="mx-auto mt-6 grid max-w-md grid-cols-3 gap-2 text-xs font-semibold" aria-label="Estado de la inscripción"></ol>
+      <p id="ok-siguiente" class="mx-auto mt-4 max-w-md text-sm text-slate-600 dark:text-slate-300"></p>
+      <div class="mt-6 flex flex-wrap justify-center gap-2">
+        <button type="button" id="btn-constancia" class="btn-outline"><Icon name="printer" class="w-4 h-4" />Constancia</button>
+        <button type="button" id="btn-ver-mias" class="btn-outline"><Icon name="eye" class="w-4 h-4" /><span id="btn-ver-mias-txt">Ver listado</span></button>
         <button type="button" id="btn-otro" class="btn-primary"><Icon name="plus" class="w-4 h-4" />Registrar otro</button>
       </div>
     </div>
@@ -111,7 +119,8 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
   import { $, esc, toast, confirmar, conCarga, qs, fecha, rangoFechas, avatar, badge, badgeEstadoEvento, vacio, abrirModal, descargarCSV, hoyISO } from '../lib/ui';
   import { Validador, R } from '../lib/validacion';
   import { llenarEventos } from '../lib/selector';
-  import type { Evento } from '../lib/eventos';
+  import { inscripcionAbierta, type Evento } from '../lib/eventos';
+  import { abrirConstancia, codigoInscripcion } from '../lib/constancia';
 
   const admin = sesion.esAdmin();
   const selEvento = $<HTMLSelectElement>('#sel-evento');
@@ -120,19 +129,30 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
   let pagina = 1;
   let filas: any[] = [];
   let editando: number | null = null;
+  let soloMias = qs('mias') === '1';
+  const yo = sesion.usuario();
+  let ultima: any = null; // última inscripción registrada (para la constancia)
 
   const ocultar = (txt: string, _p: any) => esc(txt); // el backend ya enmascara los datos de terceros
 
   async function iniciar() {
     eventos = await llenarEventos(selEvento, { vacio: 'Todos los eventos', preferido: qs('evento') });
-    if (!qs('evento') && eventos.length) {
+    if (soloMias) selEvento.value = '';
+    else if (!qs('evento') && eventos.length) {
       const prox = eventos.find((e) => e.fecha_fin >= hoyISO() && e.estado !== 'cancelado');
       if (prox) selEvento.value = String(prox.id);
     }
-    await llenarEventos($<HTMLSelectElement>('#mp-evento'), {
+    const evModal = await llenarEventos($<HTMLSelectElement>('#mp-evento'), {
       vacio: 'Selecciona un evento',
       filtro: (e) => admin || !['finalizado', 'cancelado', 'borrador'].includes(e.estado),
     });
+    // [Norman · Conductual] Avisar ANTES de llenar el formulario si un evento ya no acepta inscripciones
+    if (!admin) for (const o of [...$<HTMLSelectElement>('#mp-evento').options]) {
+      const e = evModal.find((x) => String(x.id) === o.value);
+      const a = e && inscripcionAbierta(e);
+      if (a && !a.ok) { o.disabled = true; o.textContent += ` — ${a.motivo}`; }
+    }
+    pintarMias();
     await refrescar();
     if (qs('nuevo')) abrirNuevo();
   }
@@ -172,6 +192,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
   async function cargarTabla() {
     const p = new URLSearchParams();
     if (selEvento.value) p.set('evento_id', selEvento.value);
+    if (soloMias) p.set('mias', '1');
     for (const k of ['q', 'estado', 'categoria']) { const v = (filtros.elements.namedItem(k) as HTMLInputElement).value.trim(); if (v) p.set(k, v); }
     const limit = Number($<HTMLSelectElement>('#limite').value);
     p.set('page', String(pagina));
@@ -190,9 +211,16 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
           <td>${badge(CATEGORIAS[x.categoria].label, CATEGORIAS[x.categoria].cls)}</td>
           <td class="whitespace-nowrap">${fecha(x.creado_en.slice(0, 10))}</td>
           <td class="whitespace-nowrap">${badge(ESTADOS_PART[x.estado].label, ESTADOS_PART[x.estado].cls, ESTADOS_PART[x.estado].icon)}${x.asistio ? `<span class="ml-1 text-emerald-600" title="Asistió">${icon('checkCircle', 'inline w-4 h-4')}</span>` : ''}</td>
-          <td class="text-right">${admin ? `<div class="relative inline-block"><button class="btn-ghost" data-menu="${x.id}" aria-label="Acciones">${icon('more')}</button></div>` : '<span class="text-xs text-slate-400">—</span>'}</td>
+          <td class="text-right whitespace-nowrap">${admin
+            ? `${x.estado === 'pendiente'
+                ? /* [Norman · Conductual] Confirmar/rechazar a la vista, no escondido en el menú ⋯ */
+                  `<button class="btn-ghost btn-sm !text-emerald-600 hover:!bg-emerald-50 dark:hover:!bg-emerald-500/10" data-rapido="confirmado" data-id="${x.id}" title="Confirmar inscripción" aria-label="Confirmar inscripción de ${esc(x.nombres)}">${icon('check', 'w-4 h-4')}</button><button class="btn-ghost btn-sm !text-rose-600 hover:!bg-rose-50 dark:hover:!bg-rose-500/10" data-rapido="rechazado" data-id="${x.id}" title="Rechazar inscripción" aria-label="Rechazar inscripción de ${esc(x.nombres)}">${icon('x', 'w-4 h-4')}</button>`
+                : ''}<div class="relative inline-block"><button class="btn-ghost" data-menu="${x.id}" aria-label="Más acciones">${icon('more')}</button></div>`
+            : x.registrado_por === yo?.id
+              ? `<button class="btn-ghost btn-sm" data-constancia="${x.id}" title="Descargar constancia" aria-label="Constancia de ${esc(x.nombres)}">${icon('printer', 'w-4 h-4')}</button>`
+              : '<span class="text-xs text-slate-400">—</span>'}</td>
         </tr>`).join('')
-      : `<tr><td colspan="8">${vacio('No hay participantes con esos filtros', 'users')}</td></tr>`;
+      : `<tr><td colspan="8">${vacio(soloMias ? 'Aún no registraste inscripciones. Usa “Agregar participante” para empezar.' : 'No hay participantes con esos filtros', 'users')}</td></tr>`;
     $('#pag-info').textContent = r.total ? `Mostrando ${desde + 1} – ${desde + r.data.length} de ${r.total} participantes` : 'Sin resultados';
     // paginación
     const btn = (n: number | string, activo = false, des = false, ic?: string) =>
@@ -203,6 +231,45 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
       + nums.map((n) => (n === '…' ? '<span class="px-1">…</span>' : btn(n, n === pagina))).join('')
       + btn(pagina + 1, false, pagina >= r.paginas, 'chevronRight');
   }
+
+  // Acciones rápidas (confirmar / rechazar) y constancia desde la tabla
+  $('#tbody').addEventListener('click', async (e) => {
+    const t = e.target as HTMLElement;
+    const r = t.closest<HTMLButtonElement>('[data-rapido]');
+    const c = t.closest<HTMLButtonElement>('[data-constancia]');
+    if (c) { const x = filas.find((f) => String(f.id) === c.dataset.constancia); if (x) verConstancia(x); return; }
+    if (!r) return;
+    const x = filas.find((f) => String(f.id) === r.dataset.id);
+    const estado = r.dataset.rapido!;
+    if (estado === 'rechazado' && !(await confirmar({ titulo: 'Rechazar inscripción', mensaje: `¿Rechazar la inscripción de ${x.nombres} ${x.apellidos}? El usuario que la registró verá el cambio en sus notificaciones.`, boton: 'Rechazar', peligro: true }))) return;
+    try {
+      await api(`/participantes/${x.id}`, { method: 'PATCH', body: { estado } });
+      toast(`${x.nombres} ${x.apellidos.split(' ')[0]}: inscripción ${ESTADOS_PART[estado].label.toLowerCase()}`);
+      refrescar();
+    } catch (err) { toast((err as Error).message, 'error'); }
+  });
+
+  function verConstancia(x: any) {
+    const ev = eventos.find((e) => e.id === x.evento_id);
+    if (!ev) return toast('No se encontró el evento de esta inscripción', 'error');
+    if (!abrirConstancia(x, ev)) toast('Permite las ventanas emergentes para ver la constancia', 'error');
+  }
+
+  // "Mis inscripciones"
+  function pintarMias() {
+    const b = document.getElementById('btn-mias');
+    if (!b) return;
+    b.setAttribute('aria-selected', String(soloMias));
+    b.setAttribute('aria-pressed', String(soloMias));
+  }
+  document.getElementById('btn-mias')?.addEventListener('click', () => {
+    soloMias = !soloMias;
+    if (soloMias) selEvento.value = '';
+    pagina = 1;
+    pintarMias();
+    history.replaceState(null, '', soloMias ? '?mias=1' : location.pathname);
+    refrescar();
+  });
 
   // Menú de acciones (admin)
   let menuAbierto: HTMLElement | null = null;
@@ -225,6 +292,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
       + (x.estado !== 'rechazado' ? op('rechazado', 'x', 'Rechazar', 'text-rose-600') : '')
       + op('asistencia', 'checkCircle', x.asistio ? 'Quitar asistencia' : 'Marcar asistencia')
       + op('editar', 'edit', 'Editar datos')
+      + op('constancia', 'printer', 'Constancia')
       + op('eliminar', 'trash', 'Eliminar', 'text-rose-600');
     b.parentElement!.append(m);
     menuAbierto = m;
@@ -241,6 +309,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
           await api(`/participantes/${x.id}`, { method: 'PATCH', body: { asistio: !x.asistio } });
           toast(x.asistio ? 'Asistencia retirada' : 'Asistencia registrada');
         } else if (acc === 'editar') return abrirEditar(x);
+        else if (acc === 'constancia') return verConstancia(x);
         else if (acc === 'eliminar') {
           if (!(await confirmar({ titulo: 'Eliminar participante', mensaje: `¿Eliminar la inscripción de ${x.nombres} ${x.apellidos}?`, boton: 'Eliminar', peligro: true }))) return;
           await api(`/participantes/${x.id}`, { method: 'DELETE' });
@@ -305,7 +374,15 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     $('#mp-titulo').innerHTML = `${icon('userPlus', 'w-5 h-5 text-brand-500')}Agregar participante`;
     $('#mp-guardar').innerHTML = `${icon('save', 'w-4 h-4')}Registrar`;
     const mpEv = $<HTMLSelectElement>('#mp-evento');
-    if (selEvento.value && [...mpEv.options].some((o) => o.value === selEvento.value)) mpEv.value = selEvento.value;
+    const preferido = selEvento.value || qs('evento') || '';
+    const opcion = [...mpEv.options].find((o) => o.value === preferido);
+    if (opcion && !opcion.disabled) mpEv.value = preferido;
+    const aviso = $('#mp-aviso');
+    const evPref = eventos.find((e) => String(e.id) === preferido);
+    const motivo = !admin && evPref ? inscripcionAbierta(evPref) : null;
+    aviso.innerHTML = motivo && !motivo.ok ? `${icon('alert', 'w-4 h-4 mt-0.5 shrink-0')}<span>«${esc(evPref!.nombre)}» ya no acepta inscripciones (${esc(motivo.motivo.toLowerCase())}). Elige otro evento.</span>` : '';
+    aviso.classList.toggle('hidden', !(motivo && !motivo.ok));
+    aviso.classList.toggle('flex', !!(motivo && !motivo.ok));
     cargarEquiposModal();
     abrirModal('modal-part');
   }
@@ -324,6 +401,11 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
   }
   $('#btn-agregar').addEventListener('click', abrirNuevo);
   $('#btn-otro').addEventListener('click', abrirNuevo);
+  $('#btn-constancia').addEventListener('click', () => ultima && verConstancia(ultima));
+  $('#btn-ver-mias').addEventListener('click', () => {
+    (document.getElementById('modal-part') as HTMLDialogElement).close();
+    if (!admin && !soloMias) document.getElementById('btn-mias')?.click();
+  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -336,9 +418,21 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
           (document.getElementById('modal-part') as HTMLDialogElement).close();
           toast('Participante actualizado');
         } else {
-          await api('/participantes', { method: 'POST', body });
+          ultima = await api('/participantes', { method: 'POST', body });
           const ev = $<HTMLSelectElement>('#mp-evento');
-          $('#ok-texto').textContent = `${body.nombres} ${body.apellidos} se inscribió en “${ev.options[ev.selectedIndex].text.split(' · ')[0]}”${admin ? '' : '. Quedó pendiente de confirmación.'}`;
+          const pendiente = ultima.estado === 'pendiente';
+          $('#ok-texto').innerHTML = `<b>${esc(body.nombres)} ${esc(body.apellidos)}</b> quedó inscrito(a) en “${esc(ev.options[ev.selectedIndex].text.split(' · ')[0])}”.`;
+          $('#ok-codigo').textContent = codigoInscripcion(ultima);
+          const etapa = (txt: string, ic: string, estado: 'hecho' | 'actual' | 'futuro') =>
+            `<li class="flex flex-col items-center gap-1.5 ${estado === 'futuro' ? 'text-slate-400' : estado === 'actual' ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600 dark:text-emerald-400'}">
+              <span class="flex h-9 w-9 items-center justify-center rounded-full border-2 ${estado === 'futuro' ? 'border-slate-300 dark:border-white/20' : estado === 'actual' ? 'border-amber-500 bg-amber-50 dark:bg-amber-500/10' : 'border-emerald-500 bg-emerald-500 text-white'}">${icon(ic, 'w-4 h-4')}</span>${txt}</li>`;
+          $('#ok-pasos').innerHTML = pendiente
+            ? etapa('Registrada', 'check', 'hecho') + etapa('En revisión', 'clock', 'actual') + etapa('Confirmada', 'checkCircle', 'futuro')
+            : etapa('Registrada', 'check', 'hecho') + etapa('Revisada', 'check', 'hecho') + etapa('Confirmada', 'checkCircle', 'hecho');
+          $('#ok-siguiente').innerHTML = pendiente
+            ? `El administrador revisará la inscripción. <b>Te avisaremos en la campana ${icon('bell', 'inline w-4 h-4 -mt-0.5')}</b> cuando sea confirmada; también puedes seguirla en “Mis inscripciones”.`
+            : 'La inscripción ya está <b>confirmada</b> y cuenta para el cupo del evento.';
+          $('#btn-ver-mias-txt').textContent = admin ? 'Ver listado' : 'Ver mis inscripciones';
           mostrarPaso(true);
         }
         refrescar();

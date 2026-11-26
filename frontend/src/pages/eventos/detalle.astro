@@ -8,7 +8,10 @@ import { ESTADOS_EVENTO } from '../../lib/config';
   <a href="/eventos" class="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-navy-600 hover:underline dark:text-brand-400"><Icon name="chevronLeft" class="w-4 h-4" />Volver a eventos</a>
   <div id="cargando" class="skeleton h-96"></div>
 
-  <div id="contenido-evento" class="hidden"><div class="grid gap-6 xl:grid-cols-[1fr_360px]">
+  <div id="contenido-evento" class="hidden">
+  <!-- [Norman · Conductual/Reflexivo] Panel que confirma la publicación y guía los siguientes pasos -->
+  <section id="pasos-siguientes" class="mb-6 hidden" aria-live="polite"></section>
+  <div class="grid gap-6 xl:grid-cols-[1fr_360px]">
     <div class="space-y-6">
       <section class="card overflow-hidden">
         <div id="d-portada" class="relative"></div>
@@ -51,6 +54,7 @@ import { ESTADOS_EVENTO } from '../../lib/config';
         <h2 class="card-title mb-4"><Icon name="sliders" class="w-5 h-5 text-brand-500" />Acciones</h2>
         <div class="grid gap-2">
           <a id="a-inscribir" class="btn-primary"><Icon name="userPlus" class="w-4 h-4" />Inscribir participante</a>
+          <p id="a-inscribir-motivo" class="-mt-1 hidden text-center text-xs font-medium text-slate-500 dark:text-slate-400"></p>
           <a id="a-equipo" class="btn-outline"><Icon name="team" class="w-4 h-4" />Registrar equipo</a>
           <button id="a-ics" class="btn-outline"><Icon name="download" class="w-4 h-4" />Agregar a mi calendario</button>
           <button id="a-mapa" class="btn-outline"><Icon name="map" class="w-4 h-4" />Ver en mapa</button>
@@ -91,7 +95,8 @@ import { ESTADOS_EVENTO } from '../../lib/config';
   import { api, imagenUrl, sesion } from '../../lib/api';
   import { ESTADOS_PART } from '../../lib/config';
   import { $, esc, toast, confirmar, qs, rangoFechas, hora, fecha, badgeTipo, badgeEstadoEvento, portada, vacio, avatar, badge, conCarga } from '../../lib/ui';
-  import { ocupacion, type Evento } from '../../lib/eventos';
+  import { ocupacion, inscripcionAbierta, type Evento } from '../../lib/eventos';
+  import { icon } from '../../lib/icons';
   import { abrirReprogramar } from '../../lib/reprogramar';
 
   const id = qs('id');
@@ -147,9 +152,15 @@ import { ESTADOS_EVENTO } from '../../lib/config';
     $('#d-email').textContent = ev.contacto_email;
     $<HTMLAnchorElement>('#d-mail').href = `mailto:${ev.contacto_email}?subject=${encodeURIComponent(ev.nombre)}`;
     $('#d-creador').textContent = ev.creador;
-    const cerrado = ['finalizado', 'cancelado'].includes(ev.estado);
-    $('#a-inscribir').classList.toggle('pointer-events-none', cerrado && !sesion.esAdmin());
-    $('#a-inscribir').classList.toggle('opacity-50', cerrado && !sesion.esAdmin());
+    // [Norman · Conductual] El botón dice por qué no se puede inscribir, en vez de fallar después del formulario
+    const abierta = inscripcionAbierta(ev);
+    const bloquear = !abierta.ok && !sesion.esAdmin();
+    $('#a-inscribir').classList.toggle('pointer-events-none', bloquear);
+    $('#a-inscribir').classList.toggle('opacity-50', bloquear);
+    $('#a-inscribir').setAttribute('aria-disabled', String(bloquear));
+    $('#a-inscribir-motivo').textContent = bloquear ? abierta.motivo : '';
+    $('#a-inscribir-motivo').classList.toggle('hidden', !bloquear);
+    pintarPasosSiguientes();
 
     $('#cargando').classList.add('hidden');
     $('#contenido-evento').classList.remove('hidden');
@@ -161,7 +172,46 @@ import { ESTADOS_EVENTO } from '../../lib/config';
     if (navigator.share) { try { await navigator.share(data); } catch {} }
     else { await navigator.clipboard.writeText(`${data.text}\n${data.url}`); toast('Enlace copiado al portapapeles'); }
   });
-  $('#a-ics').addEventListener('click', () => {
+  // ---------- Panel "¿Qué sigue?" tras crear un evento ----------
+  function pintarPasosSiguientes() {
+    const nuevo = qs('nuevo');
+    const panel = $('#pasos-siguientes');
+    if (!nuevo || !ev) { panel.classList.add('hidden'); return; }
+    const borrador = nuevo === 'borrador' || ev.estado === 'borrador';
+    const porEquipos = ev.unidad_capacidad === 'equipos';
+    const wsp = `https://wa.me/?text=${encodeURIComponent(`📣 ${ev.nombre}\n📅 ${rangoFechas(ev.fecha_inicio, ev.fecha_fin)} · ${hora(ev.hora_inicio)}\n📍 ${ev.lugar}\n¡Inscríbete en AylluPlay! ${location.origin}/eventos/detalle?id=${ev.id}`)}`;
+    const paso = (n: number, ic: string, titulo: string, texto: string, accion: string) =>
+      `<li class="flex gap-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-white/10 dark:bg-navy-950/40">
+        <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy-100 text-sm font-bold text-navy-700 dark:bg-white/10 dark:text-white">${n}</span>
+        <div class="min-w-0 flex-1"><p class="flex items-center gap-1.5 font-bold text-navy-900 dark:text-white">${icon(ic, 'w-4 h-4')}${titulo}</p><p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">${texto}</p><div class="mt-2.5">${accion}</div></div>
+      </li>`;
+    panel.className = `mb-6 overflow-hidden rounded-2xl border ${borrador ? 'border-slate-300 bg-slate-50 dark:border-white/15 dark:bg-white/5' : 'border-emerald-200 bg-emerald-50/70 dark:border-emerald-500/30 dark:bg-emerald-500/10'}`;
+    panel.innerHTML = `<div class="flex items-start gap-4 p-5">
+        <span class="flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${borrador ? 'bg-slate-500' : 'bg-emerald-500'} text-white">${icon(borrador ? 'save' : 'checkCircle', 'w-6 h-6')}</span>
+        <div class="flex-1">
+          <h2 class="text-xl font-extrabold text-navy-900 dark:text-white">${borrador ? 'Guardado como borrador' : '¡Tu evento ya está publicado!'}</h2>
+          <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">${borrador
+            ? `«${esc(ev.nombre)}» <b>todavía no es visible</b> para la comunidad: solo lo ven tú y el administrador. ${sesion.esAdmin() ? 'Cámbialo a “En inscripción” en el panel de Administración cuando esté listo.' : 'Cuando esté listo, pide al administrador que lo publique.'}`
+            : `«${esc(ev.nombre)}» ya aparece en Eventos y en el Calendario, y está recibiendo inscripciones. Estos son los siguientes pasos recomendados:`}</p>
+        </div>
+        <button type="button" id="cerrar-pasos" class="btn-ghost" aria-label="Cerrar">${icon('x', 'w-5 h-5')}</button>
+      </div>
+      ${borrador
+        ? `<div class="flex flex-wrap gap-2 px-5 pb-5 pl-21"><a href="/reclamos?evento=${ev.id}" class="btn-outline btn-sm">${icon('message', 'w-4 h-4')}Pedir publicación al administrador</a><a href="/eventos?mios=1" class="btn-outline btn-sm">${icon('list', 'w-4 h-4')}Ver mis eventos</a></div>`
+        : `<ol class="grid gap-3 px-5 pb-5 md:grid-cols-3">
+            ${paso(1, 'whatsapp', 'Difúndelo', 'Envía la invitación a los grupos de WhatsApp del barrio.', `<a href="${wsp}" target="_blank" rel="noopener" class="btn-outline btn-sm">${icon('share', 'w-4 h-4')}Compartir por WhatsApp</a>`)}
+            ${paso(2, porEquipos ? 'team' : 'userPlus', porEquipos ? 'Registra los equipos' : 'Inscribe participantes', porEquipos ? `Capacidad: ${ev.capacidad} equipos. Registra los primeros.` : `Capacidad: ${ev.capacidad} personas.`, porEquipos ? `<a href="/equipos?evento=${ev.id}&nuevo=1" class="btn-outline btn-sm">${icon('team', 'w-4 h-4')}Registrar equipo</a>` : `<a href="/participantes?evento=${ev.id}&nuevo=1" class="btn-outline btn-sm">${icon('userPlus', 'w-4 h-4')}Inscribir</a>`)}
+            ${paso(3, 'calendar', 'Guárdalo en tu agenda', 'Descarga el recordatorio para tu celular o Google Calendar.', `<button type="button" id="pasos-ics" class="btn-outline btn-sm">${icon('download', 'w-4 h-4')}Agregar a calendario</button>`)}
+          </ol>`}`;
+    panel.classList.remove('hidden');
+    $('#cerrar-pasos').addEventListener('click', () => {
+      panel.classList.add('hidden');
+      history.replaceState(null, '', `?id=${ev.id}`); // al recargar ya no vuelve a aparecer
+    });
+    document.getElementById('pasos-ics')?.addEventListener('click', descargarIcs);
+  }
+
+  function descargarIcs() {
     const f = (d: string, h: string) => d.replace(/-/g, '') + 'T' + h.slice(0, 5).replace(':', '') + '00';
     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//AylluPlay//ES', 'BEGIN:VEVENT', `UID:evento-${ev.id}@aylluplay`,
       `DTSTART;TZID=America/Lima:${f(ev.fecha_inicio, ev.hora_inicio)}`, `DTEND;TZID=America/Lima:${f(ev.fecha_fin, ev.hora_fin)}`,
@@ -171,7 +221,8 @@ import { ESTADOS_EVENTO } from '../../lib/config';
     a.download = `${ev.nombre.replace(/[^\w]+/g, '_')}.ics`;
     a.click();
     toast('Archivo de calendario descargado');
-  });
+  }
+  $('#a-ics').addEventListener('click', descargarIcs);
   $('#a-estado').addEventListener('click', (e) => conCarga(e.currentTarget as HTMLButtonElement, async () => {
     try {
       await api(`/eventos/${id}/estado`, { method: 'PATCH', body: { estado: $<HTMLSelectElement>('#nuevo-estado').value } });

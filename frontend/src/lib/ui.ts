@@ -74,11 +74,17 @@ export function avatar(nombre: string, size = 'w-9 h-9 text-xs') {
   return `<span class="inline-flex ${size} shrink-0 items-center justify-center rounded-full font-bold ${c}">${esc(iniciales(nombre))}</span>`;
 }
 
-// Portada por defecto para eventos sin imagen
+// Portada por defecto para eventos sin imagen.
+// [Norman · Visceral] Antes era un bloque azul oscuro idéntico en todas las tarjetas (pesado y monótono).
+// Ahora es un degradado suave con el color del tipo de evento: más liviano y se distingue cada tipo de un vistazo.
 export function portada(tipo: string, cls = 'h-40') {
   const t = TIPOS[tipo] ?? TIPOS.deportivo;
-  return `<div class="relative ${cls} overflow-hidden bg-navy-800">
-    <div class="absolute inset-0 flex items-center justify-center text-white/90">${icon(t.icon, 'w-16 h-16')}</div>
+  const c = t.color;
+  return `<div class="portada relative ${cls} overflow-hidden" style="--c:${c}">
+    <div class="absolute -right-6 -bottom-8 opacity-[0.12]" style="color:${c}">${icon(t.icon, 'w-40 h-40')}</div>
+    <div class="absolute inset-0 flex items-center justify-center">
+      <span class="flex h-16 w-16 items-center justify-center rounded-2xl bg-white/80 shadow-sm dark:bg-navy-950/50" style="color:${c}">${icon(t.icon, 'w-9 h-9')}</span>
+    </div>
   </div>`;
 }
 

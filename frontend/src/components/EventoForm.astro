@@ -416,7 +416,8 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
         const ev = await api<Evento>(modo === 'crear' ? '/eventos' : `/eventos/${id}`, { method: modo === 'crear' ? 'POST' : 'PUT', body: fd });
         cambios = false;
         sessionStorage.setItem('ap_flash', modo === 'crear' ? (accion === 'borrador' ? 'Borrador guardado correctamente' : '¡Evento publicado con éxito!') : 'Cambios guardados');
-        location.href = `/eventos/detalle?id=${ev.id}`;
+        // [Norman · Conductual] El detalle recibe ?nuevo=… para mostrar un panel persistente de "qué sigue"
+        location.href = `/eventos/detalle?id=${ev.id}${modo === 'crear' ? '&nuevo=' + (accion === 'borrador' ? 'borrador' : 'publicado') : ''}`;
       } catch (err) {
         if (err instanceof ApiError && Object.keys(err.errores).length) { v.errores(err.errores); toast('Revisa los datos del formulario', 'error'); }
         else toast((err as Error).message, 'error');

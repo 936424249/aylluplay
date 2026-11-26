@@ -4,6 +4,9 @@ import BotonTema from './BotonTema.astro';
 import SelectorIdioma from './SelectorIdioma.astro';
 import BotonAccesibilidad from './BotonAccesibilidad.astro';
 import { APP } from '../lib/config';
+// [Norman · Visceral] En Inicio y Eventos la propia página ya muestra "Crear evento": no repetir el botón naranja arriba.
+interface Props { ocultarCrear?: boolean }
+const { ocultarCrear = false } = Astro.props;
 ---
 <header class="no-print sticky top-0 z-20 border-b border-slate-200/80 bg-white/90 backdrop-blur dark:border-white/10 dark:bg-navy-900/90">
   <div class="flex h-16 items-center gap-3 px-4 sm:px-6">
@@ -54,7 +57,7 @@ import { APP } from '../lib/config';
         </div>
       </div>
 
-      <a href="/eventos/crear" class="btn-primary hidden md:inline-flex"><Icon name="plus" class="w-4 h-4" /><span data-i18n>Crear evento</span></a>
+      {!ocultarCrear && <a href="/eventos/crear" class="btn-primary hidden md:inline-flex"><Icon name="plus" class="w-4 h-4" /><span data-i18n>Crear evento</span></a>}
     </div>
   </div>
 </header>

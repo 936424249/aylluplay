@@ -16,6 +16,8 @@ r.get('/', async (req, res) => {
   if (estado) { where.push('p.estado = ?'); params.push(estado); }
   if (categoria) { where.push('p.categoria = ?'); params.push(categoria); }
   if (equipo_id) { where.push('p.equipo_id = ?'); params.push(equipo_id); }
+  // [Norman · Conductual] "Mis inscripciones": el usuario puede seguir el estado de lo que registró
+  if (req.query.mias === '1') { where.push('p.registrado_por = ?'); params.push(req.user.id); }
   if (q) {
     where.push("(CONCAT(p.nombres,' ',p.apellidos) LIKE ? OR p.dni LIKE ? OR q.nombre LIKE ?)");
     params.push(`%${q}%`, `%${q}%`, `%${q}%`);
@@ -52,6 +54,7 @@ r.post('/', async (req, res) => {
   const esAdmin = req.user.rol === 'admin';
   if (!esAdmin) {
     if (['finalizado', 'cancelado', 'borrador'].includes(ev.estado)) throw new ValidationError({ evento_id: 'Este evento no acepta inscripciones' });
+    if (ev.fecha_fin < hoyLima()) throw new ValidationError({ evento_id: 'Este evento ya se realizó' });
     if (ev.cierre_inscripciones && ev.cierre_inscripciones < hoyLima()) throw new ValidationError({ evento_id: 'Las inscripciones para este evento ya cerraron' });
     if (ev.unidad_capacidad === 'personas') {
       const [{ n }] = await query("SELECT COUNT(*) n FROM participantes WHERE evento_id = ? AND estado <> 'rechazado'", [d.evento_id]);

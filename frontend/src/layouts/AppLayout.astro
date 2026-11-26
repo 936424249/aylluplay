@@ -34,7 +34,7 @@ const { titulo, activo, soloAdmin = false } = Astro.props;
     <a href="#contenido" class="sr-only z-50 rounded bg-brand-500 px-3 py-2 text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Saltar al contenido</a>
     <Sidebar activo={activo} />
     <div class="lg:pl-72">
-      <Topbar />
+      <Topbar ocultarCrear={['inicio', 'eventos'].includes(activo)} />
       <main id="contenido" class="mx-auto max-w-[1500px] p-4 sm:p-6">
         <slot />
       </main>
@@ -80,7 +80,7 @@ const { titulo, activo, soloAdmin = false } = Astro.props;
         panel.addEventListener('click', (e) => e.stopPropagation());
       };
       desplegable('#btn-usuario', '#menu-usuario');
-      desplegable('#btn-notif', '#panel-notif', () => { localStorage.setItem('ap_notif_vistas', $('#notif-count').dataset.n ?? '0'); $('#notif-count').classList.add('hidden'); });
+      desplegable('#btn-notif', '#panel-notif', () => { localStorage.setItem('ap_notif_vistas', $('#notif-count').dataset.firma ?? ''); $('#notif-count').classList.add('hidden'); });
       document.addEventListener('click', () => document.querySelectorAll('#panel-notif, #menu-usuario').forEach((p) => p.classList.add('hidden')));
       document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') document.querySelectorAll('#panel-notif, #menu-usuario').forEach((p) => p.classList.add('hidden'));
@@ -103,9 +103,12 @@ const { titulo, activo, soloAdmin = false } = Astro.props;
             ? items.map((n) => `<li><a href="${esc(n.enlace)}" class="block px-4 py-3 text-sm hover:bg-slate-50 dark:hover:bg-white/5">${esc(n.texto)}</a></li>`).join('')
             : `<li class="px-4 py-6 text-center text-sm text-slate-500">${t('No tienes notificaciones')}</li>`;
           const c = $('#notif-count');
-          c.dataset.n = String(items.length);
-          const vistas = Number(localStorage.getItem('ap_notif_vistas') ?? 0);
-          if (items.length && items.length !== vistas) { c.textContent = String(items.length); c.classList.remove('hidden'); }
+          // Se compara el contenido (no solo la cantidad): así una inscripción recién confirmada vuelve a encender la campana
+          const firma = items.map((n) => n.texto).join('|');
+          c.dataset.firma = firma;
+          const vistas = (localStorage.getItem('ap_notif_vistas') ?? '').split('|');
+          const nuevas = items.filter((n) => !vistas.includes(n.texto)).length;
+          if (nuevas) { c.textContent = String(nuevas); c.classList.remove('hidden'); }
         })
         .catch(() => {});
     </script>

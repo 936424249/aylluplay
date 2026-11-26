@@ -92,6 +92,10 @@
   .modal-foot { @apply flex flex-wrap justify-end gap-2 border-t border-slate-100 px-6 py-4 dark:border-white/10; }
 
   .skeleton { @apply animate-pulse rounded-xl bg-slate-200 dark:bg-white/10; }
+
+  /* Portada por defecto de eventos: degradado suave del color del tipo (Norman · nivel visceral) */
+  .portada { background: linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, white) 0%, color-mix(in srgb, var(--c) 6%, white) 100%); }
+  .dark .portada { background: linear-gradient(135deg, color-mix(in srgb, var(--c) 28%, #0b1f3a) 0%, color-mix(in srgb, var(--c) 10%, #0b1f3a) 100%); }
 }
 
 @media print {

@@ -49,11 +49,22 @@ r.get('/notificaciones', async (req, res) => {
     const rec = await query(
       "SELECT id, asunto, estado, respondido_en FROM reclamos WHERE usuario_id = ? AND respuesta IS NOT NULL ORDER BY respondido_en DESC LIMIT 5", [req.user.id]);
     rec.forEach((c) => items.push({ texto: `Tu caso "${c.asunto}" fue ${c.estado === 'resuelto' ? 'resuelto' : 'respondido'}`, fecha: c.respondido_en, enlace: '/reclamos' }));
+    // [Norman · Conductual] Cerrar el ciclo de la inscripción: el usuario se entera cuando el admin la revisa
+    const insc = await query(
+      `SELECT p.id, p.nombres, p.apellidos, p.estado, e.nombre evento FROM participantes p JOIN eventos e ON e.id = p.evento_id
+       WHERE p.registrado_por = ? AND p.estado <> 'pendiente' ORDER BY p.id DESC LIMIT 5`, [req.user.id]);
+    insc.forEach((p) => items.push({
+      texto: `${p.estado === 'confirmado' ? '✅' : '❌'} Inscripción de ${p.nombres} ${p.apellidos.split(' ')[0]} en "${p.evento}" ${p.estado === 'confirmado' ? 'confirmada' : 'rechazada'}`,
+      fecha: null, enlace: '/participantes?mias=1',
+    }));
+    const [{ n }] = await query("SELECT COUNT(*) n FROM participantes WHERE registrado_por = ? AND estado = 'pendiente'", [req.user.id]);
+    if (n > 0) items.push({ texto: `⏳ ${n} inscripción${n > 1 ? 'es' : ''} tuya${n > 1 ? 's' : ''} en espera de confirmación`, fecha: null, enlace: '/participantes?mias=1' });
   }
   const prox = await query(
     "SELECT id, nombre, fecha_inicio FROM eventos WHERE fecha_inicio BETWEEN ? AND DATE_ADD(?, INTERVAL 7 DAY) AND estado IN ('publicado','en_curso') ORDER BY fecha_inicio LIMIT 3",
     [hoyLima(), hoyLima()]);
-  prox.forEach((e) => items.push({ texto: `Próximo: ${e.nombre} (${e.fecha_inicio})`, fecha: null, enlace: `/eventos/detalle?id=${e.id}` }));
+  const ddmm = (f) => String(f).slice(0, 10).split('-').reverse().join('/');
+  prox.forEach((e) => items.push({ texto: `Próximo: ${e.nombre} (${ddmm(e.fecha_inicio)})`, fecha: null, enlace: `/eventos/detalle?id=${e.id}` }));
   res.json(items);
 });
 

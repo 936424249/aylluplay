@@ -1,7 +1,7 @@
 import { icon } from './icons';
 import { imagenUrl, sesion } from './api';
 import { t } from './i18n';
-import { esc, rangoFechas, hora, badgeTipo, badgeEstadoEvento, portada } from './ui';
+import { esc, rangoFechas, hora, fecha, badgeTipo, badgeEstadoEvento, portada, hoyISO } from './ui';
 
 export type Evento = {
   id: number; nombre: string; tipo: string; descripcion: string; fecha_inicio: string; fecha_fin: string;
@@ -27,12 +27,29 @@ export function ocupacion(e: Evento) {
   return { usado, total: e.capacidad, pct: Math.min(100, Math.round((usado / Math.max(1, e.capacidad)) * 100)) };
 }
 
+/**
+ * [Norman · Conductual] ¿El evento acepta inscripciones ahora mismo?
+ * Replica las reglas del backend para avisar ANTES de que el usuario llene el formulario
+ * (antes se enteraba recién al pulsar "Registrar").
+ */
+export function inscripcionAbierta(e: Evento): { ok: boolean; motivo: string } {
+  if (e.estado === 'borrador') return { ok: false, motivo: t('Evento en borrador') };
+  if (e.estado === 'finalizado') return { ok: false, motivo: t('Evento finalizado') };
+  if (e.estado === 'cancelado') return { ok: false, motivo: t('Evento cancelado') };
+  if (e.fecha_fin.slice(0, 10) < hoyISO()) return { ok: false, motivo: t('El evento ya se realizó') };
+  if (e.cierre_inscripciones && e.cierre_inscripciones.slice(0, 10) < hoyISO())
+    return { ok: false, motivo: `${t('Inscripciones cerradas el')} ${fecha(e.cierre_inscripciones)}` };
+  if (e.unidad_capacidad === 'personas' && Number(e.inscritos) >= e.capacidad) return { ok: false, motivo: t('Cupo lleno') };
+  return { ok: true, motivo: '' };
+}
+
 /** Tarjeta de evento usada en Inicio y en el listado */
 export function tarjetaEvento(e: Evento) {
   const admin = sesion.esAdmin();
   const img = imagenUrl(e.imagen);
   const oc = ocupacion(e);
   const fav = favoritos.es(e.id);
+  const abierta = inscripcionAbierta(e);
   return `<article class="card group flex flex-col overflow-hidden transition hover:-translate-y-0.5 hover:shadow-lg" data-id="${e.id}">
     <div class="relative">
       ${img ? `<img src="${esc(img)}" alt="" class="h-44 w-full object-cover" loading="lazy" />` : portada(e.tipo, 'h-44')}
@@ -56,12 +73,17 @@ export function tarjetaEvento(e: Evento) {
         <div class="mt-1 h-1.5 rounded-full bg-slate-100 dark:bg-white/10"><div class="h-1.5 rounded-full ${oc.pct >= 100 ? 'bg-emerald-500' : 'bg-brand-500'}" style="width:${oc.pct}%"></div></div>
       </div>
       <div class="mt-4 grid ${admin ? 'grid-cols-[1fr_1fr_auto]' : 'grid-cols-2'} gap-2 pt-1">
-        <a href="/eventos/detalle?id=${e.id}" class="btn-outline btn-sm !py-2">${icon('eye', 'w-4 h-4')}${t('Ver detalles')}</a>
         ${admin
-          ? `<a href="/eventos/editar?id=${e.id}" class="btn-primary btn-sm !py-2">${icon('edit', 'w-4 h-4')}${t('Editar')}</a>
-             <button class="btn-outline btn-sm !py-2 !text-rose-600 hover:!border-rose-400" data-eliminar="${e.id}" data-nombre="${esc(e.nombre)}" aria-label="Eliminar evento">${icon('trash', 'w-4 h-4')}</button>`
-          : `<a href="/participantes?evento=${e.id}&nuevo=1" class="btn-primary btn-sm !py-2">${icon('userPlus', 'w-4 h-4')}${t('Inscribir')}</a>`}
+          ? /* [Norman · Visceral] Un solo color fuerte por pantalla: "Editar" deja de ser naranja en cada tarjeta */
+            `<a href="/eventos/detalle?id=${e.id}" class="btn-outline btn-sm !py-2">${icon('eye', 'w-4 h-4')}${t('Ver detalles')}</a>
+             <a href="/eventos/editar?id=${e.id}" class="btn-outline btn-sm !py-2">${icon('edit', 'w-4 h-4')}${t('Editar')}</a>
+             <button class="btn-ghost btn-sm !py-2 hover:!bg-rose-50 hover:!text-rose-600 dark:hover:!bg-rose-500/10" data-eliminar="${e.id}" data-nombre="${esc(e.nombre)}" aria-label="${t('Eliminar evento')}" title="${t('Eliminar evento')}">${icon('trash', 'w-4 h-4')}</button>`
+          : `<a href="/eventos/detalle?id=${e.id}" class="btn-outline btn-sm !py-2">${icon('eye', 'w-4 h-4')}${t('Ver detalles')}</a>
+             ${abierta.ok
+               ? `<a href="/participantes?evento=${e.id}&nuevo=1" class="btn-primary btn-sm !py-2">${icon('userPlus', 'w-4 h-4')}${t('Inscribir')}</a>`
+               : `<span class="btn btn-sm !py-2 !text-xs cursor-not-allowed bg-slate-100 text-slate-500 dark:bg-white/5 dark:text-slate-400" title="${esc(abierta.motivo)}">${icon('clock', 'w-4 h-4')}${t('Cerrado')}</span>`}`}
       </div>
+      ${!admin && !abierta.ok ? `<p class="mt-2 text-center text-xs text-slate-500 dark:text-slate-400">${esc(abierta.motivo)}</p>` : ''}
     </div>
   </article>`;
 }

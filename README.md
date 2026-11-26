@@ -92,6 +92,20 @@ Los permisos se validan **en el backend** (no solo ocultando botones). Los usuar
 
 Login · Registro · Inicio (dashboard) · Eventos (filtros, pestañas por tipo, favoritos, exportar) · Crear/Editar evento (pasos + vista previa en vivo) · Detalle del evento (agregar a calendario .ics, compartir, WhatsApp, mapa) · Calendario (mes/semana, programación de partidos, gestión de horarios con detección de cruces, reprogramar) · Participantes (tabla paginada, acciones del admin) · Equipos · Resultados y reportes (tabla de posiciones, fixture, gráficos, PDF/Excel/compartir) · Reclamos y observaciones · Usuarios (admin) · Configuración (perfil, contraseña, tema).
 
+## Mejoras de diseño emocional (Práctica 19 · 3 niveles de Norman)
+
+| Nivel | Ajuste aplicado | Dónde |
+|---|---|---|
+| Visceral | Portadas de evento con degradado suave del color de cada tipo (antes: bloque azul oscuro idéntico) | `lib/ui.ts` → `portada()`, `styles/global.css` |
+| Visceral | Un solo color fuerte por zona: "Editar" ya no es naranja en cada tarjeta; sin botón "Crear evento" duplicado en Inicio/Eventos; barra de desarrollo de Astro oculta | `lib/eventos.ts`, `Topbar.astro`, `astro.config.mjs` |
+| Conductual | Panel "¿Qué sigue?" al publicar o guardar un evento (difundir, inscribir, calendario) | `eventos/detalle.astro`, `EventoForm.astro` |
+| Conductual | Eventos cerrados, llenos o ya realizados se avisan antes de llenar el formulario (botón "Cerrado", opciones deshabilitadas) | `lib/eventos.ts` → `inscripcionAbierta()`, `participantes.astro` |
+| Conductual | Confirmación con línea de estado (Registrada → En revisión → Confirmada), filtro "Mis inscripciones" y aviso en la campana cuando el admin confirma o rechaza | `participantes.astro`, `routes/participantes.js`, `routes/stats.js` |
+| Conductual | El admin confirma/rechaza pendientes con un clic (✓ / ✗) sin abrir el menú ⋯ | `participantes.astro` |
+| Reflexivo | Constancia de inscripción imprimible / PDF con código `AP-EEE-NNNNN` | `lib/constancia.ts` |
+
+No requiere cambios en la base de datos.
+
 ## Cambiar el nombre de la app
 
 Edita `frontend/src/lib/config.ts` → objeto `APP`.
