@@ -21,32 +21,32 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
       <select id="sel-evento" class="input max-w-md flex-1"></select>
       <div id="info-evento" class="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-slate-600 dark:text-slate-300"></div>
     </div>
-    <form id="filtros" class="mt-4 grid gap-3 md:grid-cols-[2fr_1fr_1fr_auto]">
+    <form id="filtros" class="mt-4 grid gap-3 md:grid-cols-[2fr_1fr_1fr_auto] [.modo-facil_&]:md:grid-cols-[1fr_auto]">
       <div class="relative">
         <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" class="w-4 h-4" /></span>
         <input name="q" type="search" class="input pl-10" placeholder="Buscar participante por nombre, DNI o equipo..." maxlength="60" />
       </div>
-      <select name="estado" class="input" aria-label="Estado de inscripción"><option value="">Todos los estados</option>{Object.entries(ESTADOS_PART).map(([k, e]) => <option value={k}>{e.label}</option>)}</select>
-      <select name="categoria" class="input" aria-label="Categoría"><option value="">Todas las categorías</option>{Object.entries(CATEGORIAS).map(([k, c]) => <option value={k}>{c.label}</option>)}</select>
+      <select name="estado" class="avanzado input" aria-label="Estado de inscripción"><option value="">Todos los estados</option>{Object.entries(ESTADOS_PART).map(([k, e]) => <option value={k}>{e.label}</option>)}</select>
+      <select name="categoria" class="avanzado input" aria-label="Categoría"><option value="">Todas las categorías</option>{Object.entries(CATEGORIAS).map(([k, c]) => <option value={k}>{c.label}</option>)}</select>
       <button type="button" id="btn-agregar" class="btn-primary"><Icon name="plus" class="w-4 h-4" />Agregar participante</button>
     </form>
   </section>
 
-  <div class="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_340px]">
+  <div class="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_340px] [.modo-facil_&]:!grid-cols-1">
     <div class="min-w-0">
-      <div id="stats" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
+      <div id="stats" class="avanzado mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
 
       <div class="mb-3 flex flex-wrap items-center gap-2" role="tablist">
         <button class="chip-tab" role="tab" aria-selected="true" data-tab="lista"><Icon name="users" class="w-4 h-4" /><span>Participantes (<span id="n-part">0</span>)</span></button>
-        <a id="tab-equipos" href="/equipos" class="chip-tab"><Icon name="team" class="w-4 h-4" /><span>Equipos (<span id="n-eq">0</span>)</span></a>
+        <a id="tab-equipos" href="/equipos" class="avanzado chip-tab"><Icon name="team" class="w-4 h-4" /><span>Equipos (<span id="n-eq">0</span>)</span></a>
         <!-- [Norman · Conductual] El usuario puede seguir el estado de lo que registró -->
         <button id="btn-mias" type="button" class="chip-tab solo-usuario" aria-selected="false" aria-pressed="false"><Icon name="idCard" class="w-4 h-4" />Mis inscripciones</button>
-        <button id="btn-csv" class="btn-outline btn-sm ml-auto"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar</button>
+        <button id="btn-csv" class="avanzado btn-outline btn-sm ml-auto"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar</button>
       </div>
 
       <div class="card overflow-hidden">
         <div class="overflow-x-auto">
-          <table class="tabla">
+          <table class="tabla" id="tabla-part">
             <thead><tr><th>#</th><th>Participante</th><th>Documento / Contacto</th><th>Equipo</th><th>Categoría</th><th>Fecha de registro</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead>
             <tbody id="tbody"></tbody>
           </table>
@@ -61,7 +61,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
       </div>
     </div>
 
-    <aside class="grid gap-6 md:grid-cols-2 2xl:block 2xl:space-y-6">
+    <aside class="avanzado grid gap-6 md:grid-cols-2 2xl:block 2xl:space-y-6">
       <section class="card p-5">
         <div class="mb-3 flex items-center justify-between">
           <h2 class="card-title"><Icon name="team" class="w-5 h-5" />Equipos del evento</h2>
@@ -116,7 +116,8 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
   import { api, sesion, ApiError } from '../lib/api';
   import { icon } from '../lib/icons';
   import { ESTADOS_PART, CATEGORIAS, TIPOS } from '../lib/config';
-  import { $, esc, toast, confirmar, conCarga, qs, fecha, rangoFechas, avatar, badge, badgeEstadoEvento, vacio, abrirModal, descargarCSV, hoyISO } from '../lib/ui';
+  import { $, esc, toast, confirmar, conCarga, qs, fecha, rangoFechas, avatar, badge, badgeEstadoEvento, vacio, abrirModal, descargarCSV, hoyISO, limpiarAlertas } from '../lib/ui';
+  import { feedback } from '../lib/feedback';
   import { Validador, R } from '../lib/validacion';
   import { llenarEventos } from '../lib/selector';
   import { inscripcionAbierta, type Evento } from '../lib/eventos';
@@ -365,7 +366,11 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
   }
   $('#mp-evento').addEventListener('change', () => cargarEquiposModal());
 
-  function mostrarPaso(ok: boolean) { $('#paso-form').classList.toggle('hidden', ok); $('#paso-ok').classList.toggle('hidden', !ok); }
+  function mostrarPaso(ok: boolean) {
+    $('#paso-form').classList.toggle('hidden', ok);
+    $('#paso-ok').classList.toggle('hidden', !ok);
+    if (ok) { limpiarAlertas(); feedback.exito(); } // la pantalla de éxito también suena
+  }
   function abrirNuevo() {
     editando = null;
     form.reset();

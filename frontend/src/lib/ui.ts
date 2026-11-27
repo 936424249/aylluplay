@@ -89,6 +89,13 @@ export function portada(tipo: string, cls = 'h-40') {
 }
 
 // ---------- Toasts ----------
+/**
+ * Alerta visible (éxito, error, aviso, cancelado) con sonido y vibración sincronizados.
+ * - Aparece arriba al centro, con letra grande e ícono: se nota aunque la persona no mire la esquina.
+ * - Éxito se va sola a los 4 s; un error se queda 9 s (o hasta pulsar "Entendido").
+ * - Lectores de pantalla: role="alert" para errores, role="status" para el resto.
+ * - Se traduce al idioma activo (español / quechua).
+ */
 export function toast(mensaje: string, tipo: 'ok' | 'error' | 'info' | 'cancel' = 'ok', sonar = true) {
   // Retroalimentación multimodal sincronizada con el aviso visual
   if (sonar) { if (tipo === 'ok') feedback.exito(); else if (tipo === 'error') feedback.error(); else if (tipo === 'cancel') feedback.cancelacion(); }
@@ -96,27 +103,51 @@ export function toast(mensaje: string, tipo: 'ok' | 'error' | 'info' | 'cancel' 
   if (!cont) {
     cont = document.createElement('div');
     cont.id = 'toasts';
-    cont.className = 'fixed right-4 bottom-4 z-[100] flex w-[min(380px,calc(100vw-2rem))] flex-col gap-2';
+    // popover = "capa superior" del navegador: la alerta queda por encima incluso de los modales abiertos
+    cont.setAttribute('popover', 'manual');
+    cont.className = 'pointer-events-none fixed inset-x-0 top-3 bottom-auto z-[100] m-0 mx-auto flex w-[min(520px,calc(100vw-1.5rem))] flex-col gap-2 overflow-visible border-0 bg-transparent p-0';
     cont.setAttribute('aria-live', 'polite');
     document.body.append(cont);
   }
+  // un aviso de éxito reemplaza a los errores anteriores (ya se corrigieron)
+  if (tipo === 'ok') limpiarAlertas();
   const estilos = {
-    ok: ['bg-emerald-600', 'checkCircle'],
-    error: ['bg-rose-600', 'alert'],
-    info: ['bg-navy-800', 'info'],
-    cancel: ['bg-slate-600', 'x'],
+    ok: ['bg-emerald-600 ring-emerald-300', 'checkCircle'],
+    error: ['bg-rose-600 ring-rose-300', 'alert'],
+    info: ['bg-navy-800 ring-navy-400', 'info'],
+    cancel: ['bg-slate-600 ring-slate-300', 'x'],
   }[tipo];
+  // solo un aviso igual a la vez
+  [...cont.children].forEach((c) => { if ((c as HTMLElement).dataset.msg === mensaje) c.remove(); });
   const el = document.createElement('div');
-  el.className = `${estilos[0]} flex items-start gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-xl transition duration-300 translate-y-2 opacity-0`;
-  const etiqueta = t({ ok: 'Éxito', error: 'Error', info: 'Aviso', cancel: 'Cancelado' }[tipo]);
+  el.dataset.msg = mensaje;
+  el.className = `${estilos[0]} pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl px-5 py-4 text-base font-medium text-white shadow-2xl ring-2 transition duration-300 -translate-y-3 opacity-0`;
+  const etiqueta = t({ ok: '¡Listo!', error: 'Hay un problema', info: 'Aviso', cancel: 'Cancelado' }[tipo]);
+  const dur = (tipo === 'error' ? 9000 : 4000) * (document.documentElement.classList.contains('alto-contraste') ? 2 : 1);
   el.setAttribute('role', tipo === 'error' ? 'alert' : 'status');
-  el.innerHTML = `${icon(estilos[1], 'w-5 h-5 shrink-0')}<span class="flex-1"><b class="mr-1">${etiqueta}:</b>${esc(mensaje)}</span><button class="opacity-70 hover:opacity-100" aria-label="Cerrar">${icon('x', 'w-4 h-4')}</button>`;
+  el.innerHTML = `<span class="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/20">${icon(estilos[1], 'w-6 h-6')}</span>
+    <span class="flex-1"><b class="block text-lg leading-tight">${etiqueta}</b><span class="mt-0.5 block leading-snug text-white/95">${esc(t(mensaje))}</span></span>
+    <button class="rounded-lg bg-white/20 px-3 py-1.5 text-sm font-bold hover:bg-white/30" data-sin-sonido>${t(tipo === 'error' ? 'Entendido' : 'Cerrar')}</button>
+    <span class="absolute bottom-0 left-0 h-1 w-full origin-left bg-white/50" style="animation: barra-toast ${dur}ms linear forwards"></span>`;
   cont.append(el);
-  requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+  // Con un modal abierto, el resto de la página queda "inerte": la alerta se mueve dentro del modal
+  // (sigue viéndose arriba al centro porque es un popover de la capa superior) para poder pulsar "Entendido".
+  const modales = [...document.querySelectorAll('dialog')].filter((d) => d.matches(':modal'));
+  const destino = modales.at(-1) ?? document.body;
+  try {
+    if (cont.matches(':popover-open')) cont.hidePopover();
+    if (cont.parentElement !== destino) destino.append(cont);
+    cont.showPopover();
+  } catch {}
+  requestAnimationFrame(() => el.classList.remove('-translate-y-3', 'opacity-0'));
   const quitar = () => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 300); };
   el.querySelector('button')!.addEventListener('click', quitar);
-  const factor = document.documentElement.classList.contains('alto-contraste') ? 2 : 1;
-  setTimeout(quitar, (tipo === 'error' ? 6000 : 3500) * factor);
+  setTimeout(quitar, dur);
+}
+
+/** Quita las alertas de error visibles (p. ej. cuando el usuario ya corrigió y el registro salió bien) */
+export function limpiarAlertas() {
+  document.querySelectorAll('#toasts > [role="alert"]').forEach((e) => e.remove());
 }
 
 // ---------- Diálogo de confirmación ----------

@@ -1,6 +1,5 @@
 // Validaciones del lado del cliente (espejo de las del backend)
-import { hoyISO } from './ui';
-import { feedback } from './feedback';
+import { hoyISO, toast } from './ui';
 import { t } from './i18n';
 
 export const RX = {
@@ -127,15 +126,36 @@ export class Validador {
     return true;
   }
 
+  /** Nombre visible del campo (texto de su <label>) para mencionarlo en la alerta */
+  etiqueta(nombre: string) {
+    const el = this.el(nombre) as HTMLElement | null;
+    const lab = el?.id ? this.form.querySelector(`label[for="${el.id}"]`) : null;
+    return (lab?.textContent ?? '').replace('*', '').trim();
+  }
+
+  /** Alerta grande + sonido de error que explica qué corregir */
+  alertar(errores: [string, string][]) {
+    if (!errores.length) return;
+    if (errores.length === 1) {
+      const [campo, msg] = errores[0];
+      const lab = this.etiqueta(campo);
+      toast(lab ? `${t(lab)}: ${t(msg)}` : t(msg), 'error');
+    } else toast(t('Hay {n} datos por corregir. Revisa los campos marcados en rojo.').replace('{n}', String(errores.length)), 'error');
+  }
+
   validarTodo() {
     let ok = true;
     let primero: string | null = null;
+    const errores: [string, string][] = [];
     for (const nombre of Object.keys(this.reglas)) {
       this.tocados.add(nombre);
-      if (!this.validarCampo(nombre)) { ok = false; primero ??= nombre; }
+      if (!this.validarCampo(nombre)) {
+        ok = false; primero ??= nombre;
+        errores.push([nombre, this.form.querySelector(`[data-error="${nombre}"]`)?.textContent ?? '']);
+      }
     }
     if (primero) {
-      feedback.error(); // error de validación
+      this.alertar(errores); // alerta visible + sonido de error
       const el = this.el(primero);
       el?.focus();
       (el as HTMLElement)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
@@ -146,11 +166,14 @@ export class Validador {
   /** Muestra errores devueltos por el servidor (422) */
   errores(errs: Record<string, string>) {
     let primero = true;
+    const lista: [string, string][] = [];
     for (const [k, msg] of Object.entries(errs)) {
-      if (!this.form.querySelector(`[data-error="${k}"]`)) continue;
+      if (!this.form.querySelector(`[data-error="${k}"]`)) { lista.push(['', msg]); continue; }
       this.mostrar(k, msg);
+      lista.push([k, msg]);
       if (primero) { this.el(k)?.focus(); primero = false; }
     }
+    this.alertar(lista);
   }
 
   limpiar() {

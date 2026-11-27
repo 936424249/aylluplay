@@ -106,6 +106,13 @@ Login · Registro · Inicio (dashboard) · Eventos (filtros, pestañas por tipo,
 
 No requiere cambios en la base de datos.
 
+## Accesibilidad y uso sencillo
+
+- **Modo fácil** (botón arriba, activo por defecto para usuarios): letra más grande, menú con 5 opciones, inicio con 4 botones grandes ("Ver eventos", "Inscribir a una persona", "Mis inscripciones", "Crear un evento") y sin filtros, exportaciones ni gráficos. El administrador empieza en **modo completo**. Código: `lib/modo.ts` y la clase `.avanzado`.
+- **Idioma completo (español / quechua):** `lib/i18n.ts` traduce *todo* el texto de la interfaz, incluso el que se agrega después (tarjetas, tablas, modales, alertas y mensajes del servidor). El diccionario está en `src/i18n/qu-extra.json` (~850 frases, más plantillas con números y fechas). Lo que escriben los usuarios (nombres de eventos, lugares, personas) no se traduce. ⚠ Es una traducción de referencia: hay que validarla con un hablante de quechua chanka.
+- **Alertas:** cada acción muestra una alerta grande arriba al centro, con ícono, sonido y vibración: verde "¡Listo!" y roja "Hay un problema", que explica qué campo corregir. Las de error se quedan 9 s o hasta pulsar "Entendido", y también aparecen encima de los modales.
+- **Sonido al pulsar botones:** un "toc" corto y suave. Se puede apagar en Configuración → Sonido y vibración.
+
 ## Cambiar el nombre de la app
 
 Edita `frontend/src/lib/config.ts` → objeto `APP`.

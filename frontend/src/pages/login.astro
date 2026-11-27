@@ -49,7 +49,7 @@ import Icon from '../components/Icon.astro';
 <script>
   import { api, sesion, ApiError, type Usuario } from '../lib/api';
   import { Validador, R, activarVerPassword } from '../lib/validacion';
-  import { $, conCarga, qs } from '../lib/ui';
+  import { $, conCarga, qs, toast } from '../lib/ui';
   import { t } from '../lib/i18n';
 
   const form = $<HTMLFormElement>('#form-login');
@@ -94,10 +94,11 @@ import Icon from '../components/Icon.astro';
         if ($<HTMLInputElement>('#recordar').checked) localStorage.setItem('ap_recordar', email);
         else localStorage.removeItem('ap_recordar');
         sesion.guardar(r.token, r.usuario);
+        sessionStorage.setItem('ap_flash', `${t('¡Bienvenido(a)!')} ${r.usuario.nombres.split(' ')[0]}`);
         location.href = '/';
       } catch (err) {
         if (err instanceof ApiError && Object.keys(err.errores).length) v.errores(err.errores);
-        else alerta((err as Error).message);
+        else { alerta((err as Error).message); toast((err as Error).message, 'error'); }
       }
     });
   });

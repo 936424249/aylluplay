@@ -85,7 +85,7 @@ import Icon from '../components/Icon.astro';
 <script>
   import { api, sesion, ApiError, type Usuario } from '../lib/api';
   import { Validador, R, activarVerPassword, medidorPassword } from '../lib/validacion';
-  import { $, conCarga, abrirModal } from '../lib/ui';
+  import { $, conCarga, abrirModal, toast } from '../lib/ui';
 
   const form = $<HTMLFormElement>('#form-registro');
   const v = new Validador(form, {
@@ -124,7 +124,7 @@ import Icon from '../components/Icon.astro';
         location.href = '/?bienvenida=1';
       } catch (err) {
         if (err instanceof ApiError && Object.keys(err.errores).length) v.errores(err.errores);
-        else { $('#alerta').textContent = (err as Error).message; $('#alerta').classList.remove('hidden'); }
+        else { $('#alerta').textContent = (err as Error).message; $('#alerta').classList.remove('hidden'); toast((err as Error).message, 'error'); }
       }
     });
   });

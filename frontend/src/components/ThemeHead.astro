@@ -8,5 +8,10 @@
     document.documentElement.classList.toggle('alto-contraste', ac);
     var dark = !ac && (t === 'oscuro' || (t === 'sistema' && window.matchMedia('(prefers-color-scheme: dark)').matches));
     document.documentElement.classList.toggle('dark', dark);
+    // Modo fácil: activo por defecto salvo para el administrador (ver lib/modo.ts)
+    var modo = localStorage.getItem('ap_modo');
+    var rol = '';
+    try { rol = (JSON.parse(localStorage.getItem('ap_usuario') || 'null') || {}).rol || ''; } catch (e) {}
+    document.documentElement.classList.toggle('modo-facil', modo ? modo === 'facil' : rol !== 'admin');
   })();
 </script>

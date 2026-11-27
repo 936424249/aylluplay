@@ -6,10 +6,10 @@
 // =====================================================================
 
 export type Estado = 'exito' | 'error' | 'cancelacion' | 'progreso';
-export type Prefs = { sonido: boolean; vibracion: boolean; volumen: number };
+export type Prefs = { sonido: boolean; vibracion: boolean; volumen: number; clics: boolean };
 
 const K = 'ap_feedback';
-const PREFS_BASE: Prefs = { sonido: true, vibracion: true, volumen: 0.3 };
+const PREFS_BASE: Prefs = { sonido: true, vibracion: true, volumen: 0.3, clics: true };
 
 export function leerPrefs(): Prefs {
   try { return { ...PREFS_BASE, ...JSON.parse(localStorage.getItem(K) ?? '{}') }; } catch { return { ...PREFS_BASE }; }
@@ -121,6 +121,11 @@ export const feedback = {
     tono(1046.5, 0, 0.03, 'triangle', 0.25);
     vibrar(FIRMAS.progreso.haptico);
   },
+  /** "Toc" muy corto y suave al pulsar un botón: confirma que el toque se registró */
+  tap() {
+    if (!leerPrefs().clics) return;
+    tono(660, 0, 0.045, 'sine', 0.35);
+  },
   /** Inicia los tics de progreso; devuelve una función para detenerlos */
   progreso(): () => void {
     feedback.tic();
@@ -133,3 +138,16 @@ export const feedback = {
     else feedback[e]();
   },
 };
+
+/**
+ * Sonido al pulsar botones y enlaces con forma de botón (también con Enter / Espacio).
+ * Se puede apagar en Configuración → "Sonido al pulsar botones".
+ * No suena en botones deshabilitados ni en los que ya producen su propio sonido de éxito/error.
+ */
+export function iniciarSonidoBotones() {
+  document.addEventListener('click', (e) => {
+    const el = (e.target as HTMLElement).closest<HTMLElement>('button, [role="button"], a.btn, a[class*="btn-"], .nav-link, .chip-tab, .tile-facil, summary');
+    if (!el || (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true' || el.dataset.sinSonido !== undefined) return;
+    feedback.tap();
+  }, true);
+}

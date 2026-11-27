@@ -8,7 +8,7 @@ import { TIPOS, ESTADOS_EVENTO } from '../../lib/config';
   <div class="mb-5 flex flex-wrap items-center justify-between gap-3">
     <h2 id="titulo-lista" class="flex items-center gap-3 text-3xl font-extrabold text-navy-900 dark:text-white"><Icon name="calendar" class="w-8 h-8" />Eventos</h2>
     <div class="flex gap-2">
-      <button id="btn-export" class="btn-outline"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar Excel</button>
+      <button id="btn-export" class="avanzado btn-outline"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar Excel</button>
       <a href="/eventos/crear" class="btn-primary"><Icon name="plus" class="w-4 h-4" />Crear evento</a>
     </div>
   </div>
@@ -22,27 +22,27 @@ import { TIPOS, ESTADOS_EVENTO } from '../../lib/config';
   </div>
 
   <!-- Filtros -->
-  <form id="filtros" class="card mb-6 grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto]">
+  <form id="filtros" class="card mb-6 grid gap-3 p-4 md:grid-cols-2 xl:grid-cols-[2fr_1fr_1fr_1fr_auto] [.modo-facil_&]:!grid-cols-1">
     <div class="relative">
       <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" class="w-4 h-4" /></span>
       <input name="q" type="search" class="input pl-10" placeholder="Buscar por nombre, descripción, lugar u organizador..." maxlength="80" />
     </div>
-    <select name="fecha" class="input" aria-label="Filtrar por fecha">
+    <select name="fecha" class="avanzado input" aria-label="Filtrar por fecha">
       <option value="">Todas las fechas</option>
       <option value="proximos">Próximos</option>
       <option value="mes">Este mes</option>
       <option value="pasados">Pasados</option>
     </select>
-    <select name="estado" class="input" aria-label="Filtrar por estado">
+    <select name="estado" class="avanzado input" aria-label="Filtrar por estado">
       <option value="">Todos los estados</option>
       {Object.entries(ESTADOS_EVENTO).map(([k, e]) => <option value={k}>{e.label}</option>)}
     </select>
-    <select name="vista" class="input" aria-label="Mostrar">
+    <select name="vista" class="avanzado input" aria-label="Mostrar">
       <option value="">Todos los eventos</option>
       <option value="mios">Mis eventos</option>
       <option value="favoritos">Mis favoritos</option>
     </select>
-    <button type="reset" class="btn-outline"><Icon name="refresh" class="w-4 h-4" />Limpiar</button>
+    <button type="reset" class="avanzado btn-outline"><Icon name="refresh" class="w-4 h-4" />Limpiar</button>
   </form>
 
   <p id="resumen" class="mb-3 text-sm text-slate-500 dark:text-slate-400"></p>

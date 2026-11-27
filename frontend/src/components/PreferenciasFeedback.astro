@@ -9,6 +9,11 @@ import Icon from './Icon.astro';
     <input type="checkbox" data-pref="sonido" class="peer sr-only" /><span class="switch"></span>
   </label>
   <label class="flex cursor-pointer items-center gap-4">
+    <span class="text-brand-500"><Icon name="check" /></span>
+    <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white" data-i18n>Sonido al pulsar botones</b><span class="text-xs text-slate-500 dark:text-slate-400" data-i18n>Un “toc” suave confirma que tocaste un botón.</span></span>
+    <input type="checkbox" data-pref="clics" class="peer sr-only" /><span class="switch"></span>
+  </label>
+  <label class="flex cursor-pointer items-center gap-4">
     <span class="text-brand-500"><Icon name="phone" /></span>
     <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white" data-i18n>Vibración</b><span class="pref-vib-txt text-xs text-slate-500 dark:text-slate-400">Patrones hápticos (Chrome en Android).</span></span>
     <input type="checkbox" data-pref="vibracion" class="peer sr-only" /><span class="switch"></span>
@@ -28,16 +33,20 @@ import Icon from './Icon.astro';
     const sonido = cont.querySelector<HTMLInputElement>('[data-pref="sonido"]')!;
     const vib = cont.querySelector<HTMLInputElement>('[data-pref="vibracion"]')!;
     const vol = cont.querySelector<HTMLInputElement>('[data-pref="volumen"]')!;
+    const clics = cont.querySelector<HTMLInputElement>('[data-pref="clics"]')!;
     const pintar = () => {
       const p = leerPrefs();
       sonido.checked = p.sonido;
       vib.checked = p.vibracion;
+      clics.checked = p.clics;
+      clics.disabled = !p.sonido;
       vol.value = String(Math.round(p.volumen * 100));
       vol.disabled = !p.sonido;
       cont.querySelector('.pref-vol-txt')!.textContent = p.sonido ? `(${vol.value} %)` : '(silenciado)';
     };
     if (!soportaVibracion()) cont.querySelector('.pref-vib-txt')!.textContent = 'Este navegador no permite vibración (usa Chrome en Android).';
     sonido.addEventListener('change', () => { guardarPrefs({ sonido: sonido.checked }); if (sonido.checked) feedback.exito(); });
+    clics.addEventListener('change', () => { guardarPrefs({ clics: clics.checked }); });
     vib.addEventListener('change', () => { guardarPrefs({ vibracion: vib.checked }); if (vib.checked) navigator.vibrate?.(40); });
     vol.addEventListener('input', () => guardarPrefs({ volumen: Number(vol.value) / 100 }));
     vol.addEventListener('change', () => feedback.exito()); // muestra del volumen elegido

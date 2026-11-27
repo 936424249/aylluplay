@@ -93,6 +93,20 @@
 
   .skeleton { @apply animate-pulse rounded-xl bg-slate-200 dark:bg-white/10; }
 
+  /* ---------- Modo fácil (lib/modo.ts) ---------- */
+  html.modo-facil { font-size: 106.25%; }                 /* 17 px: todo (rem) crece un poco */
+  html.modo-facil .avanzado { display: none !important; } /* filtros, exportar, gráficos, secciones técnicas */
+  html:not(.modo-facil) .solo-facil { display: none !important; }
+  html.modo-facil .btn, html.modo-facil .btn-primary, html.modo-facil .btn-outline,
+  html.modo-facil .btn-navy, html.modo-facil .btn-danger { min-height: 2.75rem; }
+  .tile-facil { @apply rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-navy-900 flex flex-col items-start gap-2 p-5 transition hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-md focus-visible:ring-4 focus-visible:ring-brand-500/40; }
+  .tile-facil > span { @apply flex h-14 w-14 items-center justify-center rounded-2xl; }
+  .tile-facil > b { @apply mt-1 text-lg leading-tight text-navy-900 dark:text-white; }
+  .tile-facil > small { @apply text-sm text-slate-500 dark:text-slate-400; }
+  /* En modo fácil la tabla de participantes muestra solo lo necesario (sin "#" ni fecha de registro) */
+  html.modo-facil #tabla-part :is(th, td):is(:nth-child(1), :nth-child(6)) { display: none; }
+  html.modo-facil .nav-link { padding-block: 0.85rem; font-size: 1.05rem; }
+
   /* Portada por defecto de eventos: degradado suave del color del tipo (Norman · nivel visceral) */
   .portada { background: linear-gradient(135deg, color-mix(in srgb, var(--c) 16%, white) 0%, color-mix(in srgb, var(--c) 6%, white) 100%); }
   .dark .portada { background: linear-gradient(135deg, color-mix(in srgb, var(--c) 28%, #0b1f3a) 0%, color-mix(in srgb, var(--c) 10%, #0b1f3a) 100%); }
@@ -104,3 +118,5 @@
   body { background: white !important; color: black !important; }
   .card { box-shadow: none !important; break-inside: avoid; }
 }
+
+@keyframes barra-toast { from { transform: scaleX(1); } to { transform: scaleX(0); } }

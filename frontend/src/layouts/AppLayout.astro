@@ -44,11 +44,15 @@ const { titulo, activo, soloAdmin = false } = Astro.props;
       import { iniciarBotonesTema } from '../lib/tema';
       import { iniciarSelectorIdioma, t } from '../lib/i18n';
       import { iniciarAltoContraste } from '../lib/accesibilidad';
+      import { iniciarModoFacil } from '../lib/modo';
+      import { iniciarSonidoBotones } from '../lib/feedback';
       import { $, esc, iniciales, abrirModal, toast, qs } from '../lib/ui';
 
       iniciarBotonesTema();
       iniciarSelectorIdioma();
       iniciarAltoContraste();
+      iniciarModoFacil();
+      iniciarSonidoBotones();
       const u = sesion.usuario();
       if (u) {
         $('#u-nombre').textContent = `${u.nombres.split(' ')[0]} ${u.apellidos.split(' ')[0]}`;

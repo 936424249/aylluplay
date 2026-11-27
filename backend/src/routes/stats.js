@@ -58,7 +58,7 @@ r.get('/notificaciones', async (req, res) => {
       fecha: null, enlace: '/participantes?mias=1',
     }));
     const [{ n }] = await query("SELECT COUNT(*) n FROM participantes WHERE registrado_por = ? AND estado = 'pendiente'", [req.user.id]);
-    if (n > 0) items.push({ texto: `⏳ ${n} inscripción${n > 1 ? 'es' : ''} tuya${n > 1 ? 's' : ''} en espera de confirmación`, fecha: null, enlace: '/participantes?mias=1' });
+    if (n > 0) items.push({ texto: `⏳ ${n} ${n > 1 ? 'inscripciones tuyas' : 'inscripción tuya'} en espera de confirmación`, fecha: null, enlace: '/participantes?mias=1' });
   }
   const prox = await query(
     "SELECT id, nombre, fecha_inicio FROM eventos WHERE fecha_inicio BETWEEN ? AND DATE_ADD(?, INTERVAL 7 DAY) AND estado IN ('publicado','en_curso') ORDER BY fecha_inicio LIMIT 3",

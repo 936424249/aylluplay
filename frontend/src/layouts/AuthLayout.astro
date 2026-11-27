@@ -56,6 +56,8 @@ const { titulo } = Astro.props;
     <script>
       import { iniciarBotonesTema } from '../lib/tema';
       import { iniciarSelectorIdioma } from '../lib/i18n';
+      import { iniciarSonidoBotones } from '../lib/feedback';
+      iniciarSonidoBotones();
       import { iniciarAltoContraste } from '../lib/accesibilidad';
       iniciarBotonesTema();
       iniciarSelectorIdioma();
