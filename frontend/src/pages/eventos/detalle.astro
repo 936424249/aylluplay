@@ -92,12 +92,14 @@ import { ESTADOS_EVENTO } from '../../lib/config';
 </AppLayout>
 
 <script>
+  import { contenido } from '../../lib/contenido';
   import { api, imagenUrl, sesion } from '../../lib/api';
   import { ESTADOS_PART } from '../../lib/config';
   import { $, esc, toast, confirmar, qs, rangoFechas, hora, fecha, badgeTipo, badgeEstadoEvento, portada, vacio, avatar, badge, conCarga } from '../../lib/ui';
   import { ocupacion, inscripcionAbierta, type Evento } from '../../lib/eventos';
   import { icon } from '../../lib/icons';
   import { abrirReprogramar } from '../../lib/reprogramar';
+  import { t } from '../../lib/i18n';
 
   const id = qs('id');
   let ev: Evento;
@@ -107,7 +109,9 @@ import { ESTADOS_EVENTO } from '../../lib/config';
     try {
       ev = await api<Evento>(`/eventos/${id}`);
     } catch (e) {
-      $('#cargando').outerHTML = `<div class="card">${vacio((e as Error).message, 'alert')}</div>`;
+      // [Actividad 24] Evento inexistente o fallo: explicación + caminos de salida (no una pantalla muerta)
+      $('#cargando').outerHTML = `<div class="card p-2">${vacio((e as Error).message, 'compass')}
+        <div class="-mt-4 mb-8 flex flex-wrap justify-center gap-2"><a href="/eventos" class="btn-primary btn-sm">${icon('list', 'w-4 h-4')}${t('Ver la lista de eventos')}</a><a href="/" class="btn-outline btn-sm">${icon('home', 'w-4 h-4')}${t('Volver al inicio')}</a></div></div>`;
       return;
     }
     const [equipos, part, partidos] = await Promise.all([
@@ -115,15 +119,15 @@ import { ESTADOS_EVENTO } from '../../lib/config';
       api<{ data: any[]; total: number }>(`/participantes?evento_id=${id}&limit=6`),
       api<any[]>(`/partidos?evento_id=${id}`),
     ]);
-    document.title = `${ev.nombre} · AylluPlay`;
+    document.title = `${contenido(ev.nombre)} · AylluPlay`;
     const img = imagenUrl(ev.imagen);
     $('#d-portada').innerHTML = img ? `<img src="${esc(img)}" alt="" class="h-72 w-full object-cover" />` : portada(ev.tipo, 'h-72');
     $('#d-badges').innerHTML = badgeTipo(ev.tipo) + badgeEstadoEvento(ev.estado) + (ev.registro_publico ? badge('Registro público', 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300', 'users') : '');
-    $('#d-nombre').textContent = ev.nombre;
-    $('#d-desc').textContent = ev.descripcion;
+    $('#d-nombre').textContent = contenido(ev.nombre);
+    $('#d-desc').textContent = contenido(ev.descripcion);
     $('#d-fecha').textContent = rangoFechas(ev.fecha_inicio, ev.fecha_fin);
     $('#d-hora').textContent = `${hora(ev.hora_inicio)} – ${hora(ev.hora_fin)}`;
-    $('#d-lugar').textContent = ev.lugar;
+    $('#d-lugar').textContent = contenido(ev.lugar);
     $('#d-cierre').textContent = ev.cierre_inscripciones ? fecha(ev.cierre_inscripciones, true) : 'Sin fecha de cierre';
     const oc = ocupacion(ev);
     $('#d-oc-txt').textContent = `${oc.usado} / ${oc.total} ${ev.unidad_capacidad} (${oc.pct}%)`;
@@ -131,13 +135,13 @@ import { ESTADOS_EVENTO } from '../../lib/config';
 
     $('#n-eq').textContent = String(equipos.length);
     $('#d-equipos').innerHTML = equipos.length
-      ? equipos.map((q) => `<li class="flex items-center gap-3 py-2.5">${avatar(q.nombre)}<div class="flex-1"><p class="text-sm font-semibold">${esc(q.nombre)}</p><p class="text-xs text-slate-500">${q.integrantes} / ${q.max_jugadores} integrantes</p></div></li>`).join('')
+      ? equipos.map((q) => `<li class="flex items-center gap-3 py-2.5">${avatar(q.nombre)}<div class="flex-1"><p class="text-sm font-semibold">${esc(contenido(q.nombre))}</p><p class="text-xs text-slate-500">${q.integrantes} / ${q.max_jugadores} integrantes</p></div></li>`).join('')
       : vacio('Sin equipos registrados', 'team');
     $('#d-part').innerHTML = part.data.length
-      ? part.data.map((p) => `<li class="flex items-center gap-3 py-2.5">${avatar(p.nombres + ' ' + p.apellidos)}<div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold">${esc(p.nombres)} ${esc(p.apellidos)}</p><p class="text-xs text-slate-500">${esc(p.equipo ?? 'Individual')}</p></div>${badge(ESTADOS_PART[p.estado].label, ESTADOS_PART[p.estado].cls)}</li>`).join('')
+      ? part.data.map((p) => `<li class="flex items-center gap-3 py-2.5">${avatar(p.nombres + ' ' + p.apellidos)}<div class="min-w-0 flex-1"><p class="truncate text-sm font-semibold">${esc(p.nombres)} ${esc(p.apellidos)}</p><p class="text-xs text-slate-500">${esc(contenido(p.equipo ?? 'Individual'))}</p></div>${badge(ESTADOS_PART[p.estado].label, ESTADOS_PART[p.estado].cls)}</li>`).join('')
       : vacio('Aún no hay inscritos', 'users');
     $('#sec-partidos').classList.toggle('hidden', !partidos.length);
-    $('#d-partidos').innerHTML = partidos.map((m) => `<tr><td>J${m.jornada}</td><td class="whitespace-nowrap">${fecha(m.fecha)} · ${hora(m.hora)}</td><td class="font-semibold">${esc(m.local)}</td><td class="text-center font-extrabold">${m.jugado ? `${m.goles_local} - ${m.goles_visitante}` : '<span class="text-slate-400">vs</span>'}</td><td class="font-semibold">${esc(m.visitante)}</td></tr>`).join('');
+    $('#d-partidos').innerHTML = partidos.map((m) => `<tr><td>J${m.jornada}</td><td class="whitespace-nowrap">${fecha(m.fecha)} · ${hora(m.hora)}</td><td class="font-semibold">${esc(contenido(m.local))}</td><td class="text-center font-extrabold">${m.jugado ? `${m.goles_local} - ${m.goles_visitante}` : '<span class="text-slate-400">vs</span>'}</td><td class="font-semibold">${esc(contenido(m.visitante))}</td></tr>`).join('');
 
     $<HTMLAnchorElement>('#a-inscribir').href = `/participantes?evento=${id}&nuevo=1`;
     $<HTMLAnchorElement>('#a-equipo').href = `/equipos?evento=${id}&nuevo=1`;
@@ -191,8 +195,8 @@ import { ESTADOS_EVENTO } from '../../lib/config';
         <div class="flex-1">
           <h2 class="text-xl font-extrabold text-navy-900 dark:text-white">${borrador ? 'Guardado como borrador' : '¡Tu evento ya está publicado!'}</h2>
           <p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">${borrador
-            ? `«${esc(ev.nombre)}» <b>todavía no es visible</b> para la comunidad: solo lo ven tú y el administrador. ${sesion.esAdmin() ? 'Cámbialo a “En inscripción” en el panel de Administración cuando esté listo.' : 'Cuando esté listo, pide al administrador que lo publique.'}`
-            : `«${esc(ev.nombre)}» ya aparece en Eventos y en el Calendario, y está recibiendo inscripciones. Estos son los siguientes pasos recomendados:`}</p>
+            ? `«${esc(contenido(ev.nombre))}» <b>todavía no es visible</b> para la comunidad: solo lo ven tú y el administrador. ${sesion.esAdmin() ? 'Cámbialo a “En inscripción” en el panel de Administración cuando esté listo.' : 'Cuando esté listo, pide al administrador que lo publique.'}`
+            : `«${esc(contenido(ev.nombre))}» ya aparece en Eventos y en el Calendario, y está recibiendo inscripciones. Estos son los siguientes pasos recomendados:`}</p>
         </div>
         <button type="button" id="cerrar-pasos" class="btn-ghost" aria-label="Cerrar">${icon('x', 'w-5 h-5')}</button>
       </div>

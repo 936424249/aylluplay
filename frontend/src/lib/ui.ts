@@ -2,6 +2,7 @@ import { icon } from './icons';
 import { TIPOS, ESTADOS_EVENTO } from './config';
 import { feedback } from './feedback';
 import { t, t as tr } from './i18n';
+import { MOV } from './movimiento';
 
 // ---------- Escapar HTML (todo texto de la BD pasa por aquí) ----------
 export const esc = (v: unknown) =>
@@ -99,6 +100,7 @@ export function portada(tipo: string, cls = 'h-40') {
 export function toast(mensaje: string, tipo: 'ok' | 'error' | 'info' | 'cancel' = 'ok', sonar = true) {
   // Retroalimentación multimodal sincronizada con el aviso visual
   if (sonar) { if (tipo === 'ok') feedback.exito(); else if (tipo === 'error') feedback.error(); else if (tipo === 'cancel') feedback.cancelacion(); }
+  if (tipo === 'error') window.dispatchEvent(new CustomEvent('aviso-error'));
   let cont = document.getElementById('toasts');
   if (!cont) {
     cont = document.createElement('div');
@@ -121,7 +123,9 @@ export function toast(mensaje: string, tipo: 'ok' | 'error' | 'info' | 'cancel' 
   [...cont.children].forEach((c) => { if ((c as HTMLElement).dataset.msg === mensaje) c.remove(); });
   const el = document.createElement('div');
   el.dataset.msg = mensaje;
-  el.className = `${estilos[0]} pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl px-5 py-4 text-base font-medium text-white shadow-2xl ring-2 transition duration-300 -translate-y-3 opacity-0`;
+  el.className = `${estilos[0]} pointer-events-auto relative flex items-start gap-3 overflow-hidden rounded-2xl px-5 py-4 text-base font-medium text-white shadow-2xl ring-2 -translate-y-3 opacity-0`;
+  // Motion Spec: entra en 240 ms desacelerando; sale en 180 ms acelerando
+  el.style.transition = `opacity ${MOV.media}ms ${MOV.curvaEntrada}, transform ${MOV.media}ms ${MOV.curvaEntrada}`;
   const etiqueta = t({ ok: '¡Listo!', error: 'Hay un problema', info: 'Aviso', cancel: 'Cancelado' }[tipo]);
   const dur = (tipo === 'error' ? 9000 : 4000) * (document.documentElement.classList.contains('alto-contraste') ? 2 : 1);
   el.setAttribute('role', tipo === 'error' ? 'alert' : 'status');
@@ -140,7 +144,11 @@ export function toast(mensaje: string, tipo: 'ok' | 'error' | 'info' | 'cancel' 
     cont.showPopover();
   } catch {}
   requestAnimationFrame(() => el.classList.remove('-translate-y-3', 'opacity-0'));
-  const quitar = () => { el.classList.add('opacity-0'); setTimeout(() => el.remove(), 300); };
+  const quitar = () => {
+    el.style.transition = `opacity ${MOV.corta}ms ${MOV.curvaSalida}, transform ${MOV.corta}ms ${MOV.curvaSalida}`;
+    el.classList.add('opacity-0', '-translate-y-2');
+    setTimeout(() => el.remove(), MOV.corta);
+  };
   el.querySelector('button')!.addEventListener('click', quitar);
   setTimeout(quitar, dur);
 }
@@ -193,14 +201,41 @@ document.addEventListener('click', (e) => {
 });
 
 // Botón con estado "cargando"
+// [Actividad 25 · Sincronía] El botón queda bloqueado (evita el doble clic que duplicaba registros),
+// dice qué está pasando y, si la API tarda, lo explica. [Actividad 23 · Microinteracción] Al terminar
+// bien se pinta de verde con un check un instante: la persona sabe que su acción funcionó.
 export async function conCarga<T>(btn: HTMLButtonElement | null, fn: () => Promise<T>): Promise<T | undefined> {
   if (!btn) return fn();
+  if (btn.getAttribute('aria-busy') === 'true') return; // ya está trabajando
   const html = btn.innerHTML;
+  const ancho = btn.offsetWidth;
   btn.disabled = true;
+  btn.style.minWidth = `${ancho}px`; // el botón no "salta" de tamaño al cambiar el texto
   const pararProgreso = feedback.progreso();
   btn.setAttribute('aria-busy', 'true');
-  btn.innerHTML = `<svg class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg> Procesando...`;
-  try { return await fn(); } finally { pararProgreso(); btn.disabled = false; btn.removeAttribute('aria-busy'); btn.innerHTML = html; }
+  const giro = `<svg class="h-4 w-4 shrink-0 animate-spin" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="3" opacity=".25"/><path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>`;
+  const poner = (txt: string) => (btn.innerHTML = `${giro}<span>${t(txt)}</span>`);
+  poner('Procesando...');
+  const t1 = setTimeout(() => poner('Sigue procesando…'), 1500);
+  const t2 = setTimeout(() => poner('Casi listo, no cierres la ventana…'), 6000);
+  let huboOk = false, huboError = false;
+  const ok = () => (huboOk = true), mal = () => (huboError = true);
+  window.addEventListener('api-ok', ok);
+  window.addEventListener('aviso-error', mal);
+  try { return await fn(); } finally {
+    clearTimeout(t1); clearTimeout(t2);
+    window.removeEventListener('api-ok', ok);
+    window.removeEventListener('aviso-error', mal);
+    pararProgreso();
+    btn.removeAttribute('aria-busy');
+    if (huboOk && !huboError && btn.isConnected) {
+      btn.classList.add('mi-exito');
+      btn.innerHTML = `${icon('check', 'w-4 h-4')}<span>${t('¡Listo!')}</span>`;
+      await new Promise((r) => setTimeout(r, 900));
+      btn.classList.remove('mi-exito');
+    }
+    btn.disabled = false; btn.innerHTML = html; btn.style.minWidth = '';
+  }
 }
 
 export function vacio(texto: string, ic = 'info') {

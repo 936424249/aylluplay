@@ -67,6 +67,7 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
 </AppLayout>
 
 <script>
+  import { contenido } from '../lib/contenido';
   import { api, sesion } from '../lib/api';
   import { icon } from '../lib/icons';
   import { TIPOS } from '../lib/config';
@@ -104,10 +105,10 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
     const largo = e.fecha_inicio !== e.fecha_fin;
     const esInicioFila = parseISO(iso).getDay() === 0;
     if (largo && e.fecha_inicio !== iso && !esInicioFila && vista === 'mes')
-      return `<a href="/eventos/detalle?id=${e.id}" class="block h-2 rounded-full opacity-70 hover:opacity-100" style="background:${t.color}" title="${esc(e.nombre)} (continúa)"></a>`;
+      return `<a href="/eventos/detalle?id=${e.id}" class="block h-2 rounded-full opacity-70 hover:opacity-100" style="background:${t.color}" title="${esc(contenido(e.nombre))} (continúa)"></a>`;
     const inicio = e.fecha_inicio === iso;
-    return `<a href="/eventos/detalle?id=${e.id}" class="block rounded-lg px-2 py-1 text-[11px] leading-tight font-semibold hover:brightness-95 ${t.bg} ${t.text}" title="${esc(e.nombre)}">
-      <span class="flex items-center gap-1">${icon(t.icon, 'w-3 h-3 shrink-0')}<span class="truncate">${esc(e.nombre)}</span></span>${inicio && vista === 'semana' ? `<span class="font-medium opacity-80">${hora(e.hora_inicio)}</span>` : inicio ? `<span class="font-medium opacity-80">${e.hora_inicio.slice(0, 5)}</span>` : ''}</a>`;
+    return `<a href="/eventos/detalle?id=${e.id}" class="block rounded-lg px-2 py-1 text-[11px] leading-tight font-semibold hover:brightness-95 ${t.bg} ${t.text}" title="${esc(contenido(e.nombre))}">
+      <span class="flex items-center gap-1">${icon(t.icon, 'w-3 h-3 shrink-0')}<span class="truncate">${esc(contenido(e.nombre))}</span></span>${inicio && vista === 'semana' ? `<span class="font-medium opacity-80">${hora(e.hora_inicio)}</span>` : inicio ? `<span class="font-medium opacity-80">${e.hora_inicio.slice(0, 5)}</span>` : ''}</a>`;
   }
 
   function pintarCal() {
@@ -145,11 +146,11 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
         <div class="flex gap-3">
           <span class="mt-0.5" style="color:${t.color}">${icon(t.icon, 'w-8 h-8')}</span>
           <div class="min-w-0 flex-1">
-            <button class="text-left font-bold text-navy-900 hover:underline dark:text-white" data-lugar="${e.id}">${esc(e.nombre)}</button>
+            <button class="text-left font-bold text-navy-900 hover:underline dark:text-white" data-lugar="${e.id}">${esc(contenido(e.nombre))}</button>
             <p class="mt-0.5 flex items-center gap-1.5 text-xs text-slate-500">${icon('calendar', 'w-3.5 h-3.5')}${esc(fecha(e.fecha_inicio, true))}</p>
             <div class="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
               <span class="flex items-center gap-1">${icon('clock', 'w-3.5 h-3.5')}${e.hora_inicio.slice(0, 5)}</span>
-              <span class="flex items-center gap-1">${icon('mapPin', 'w-3.5 h-3.5')}${esc(e.lugar.split('–')[0].trim())}</span>
+              <span class="flex items-center gap-1">${icon('mapPin', 'w-3.5 h-3.5')}${esc(contenido(e.lugar).split('–')[0].trim())}</span>
               <span class="flex items-center gap-1">${icon('users', 'w-3.5 h-3.5')}${e.unidad_capacidad === 'equipos' ? `${e.num_equipos} equipos` : `${e.capacidad} personas`}</span>
             </div>
           </div>
@@ -168,9 +169,9 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
     c.classList.remove('hidden');
     c.innerHTML = `<div class="flex gap-4">
       <div class="min-w-0">
-        <p class="flex items-center gap-1 text-lg font-extrabold text-navy-900 dark:text-white"><span class="text-brand-500">${icon('mapPin', 'w-5 h-5')}</span>${esc(e.lugar.split('–')[0].trim())}</p>
-        <p class="text-sm text-slate-500">${esc(e.lugar)}</p>
-        <p class="mt-2 flex items-center gap-2 text-sm">${icon('calendar', 'w-4 h-4')}${esc(e.nombre)}</p>
+        <p class="flex items-center gap-1 text-lg font-extrabold text-navy-900 dark:text-white"><span class="text-brand-500">${icon('mapPin', 'w-5 h-5')}</span>${esc(contenido(e.lugar).split('–')[0].trim())}</p>
+        <p class="text-sm text-slate-500">${esc(contenido(e.lugar))}</p>
+        <p class="mt-2 flex items-center gap-2 text-sm">${icon('calendar', 'w-4 h-4')}${esc(contenido(e.nombre))}</p>
         <p class="mt-1 flex items-center gap-2 text-sm">${icon('users', 'w-4 h-4')}Capacidad: ${e.capacidad} ${e.unidad_capacidad}</p>
         <button class="btn-outline btn-sm mt-3" data-mapa="${esc(e.lugar)}">${icon('map', 'w-4 h-4')}Ver en mapa</button>
       </div></div>`;
@@ -187,10 +188,10 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
       <div class="space-y-2">${ms.map((m) => `<div class="flex flex-wrap items-center gap-3 rounded-xl border border-slate-200 p-3 dark:border-white/10">
         <span class="badge bg-navy-100 text-navy-700 dark:bg-white/10 dark:text-slate-200">J${m.jornada}</span>
         <span class="text-sm font-semibold">${m.hora.slice(0, 5)}</span>
-        <span class="flex-1 text-right font-bold">${esc(m.local)}</span>
+        <span class="flex-1 text-right font-bold">${esc(contenido(m.local))}</span>
         <span class="rounded-lg bg-slate-100 px-3 py-1 font-extrabold dark:bg-white/10">${m.jugado ? `${m.goles_local} - ${m.goles_visitante}` : 'vs'}</span>
-        <span class="flex-1 font-bold">${esc(m.visitante)}</span>
-        <span class="w-full text-xs text-slate-500 sm:w-auto">${esc(m.evento)}</span>
+        <span class="flex-1 font-bold">${esc(contenido(m.visitante))}</span>
+        <span class="w-full text-xs text-slate-500 sm:w-auto">${esc(contenido(m.evento))}</span>
       </div>`).join('')}</div>`).join('') + (admin ? `<a href="/resultados" class="btn-primary mt-5">${icon('plus', 'w-4 h-4')}Programar partido / registrar resultado</a>` : '')
       : vacio('No hay partidos programados en este período', 'ball') + (admin ? `<div class="text-center"><a href="/resultados" class="btn-primary">${icon('plus', 'w-4 h-4')}Programar partido</a></div>` : '');
   }
@@ -206,8 +207,8 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
     const nConf = l.filter(conflicto).length;
     $('#panel-horarios').innerHTML = `<p class="mb-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${nConf ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'}">${icon(nConf ? 'alert' : 'checkCircle', 'w-4 h-4')}${nConf ? `${nConf} eventos tienen cruce de horario en el mismo lugar` : 'Sin cruces de horario en este período'}</p>
       <div class="overflow-x-auto"><table class="tabla"><thead><tr><th>Evento</th><th>Fechas</th><th>Horario</th><th>Lugar</th><th>Estado</th>${admin ? '<th></th>' : ''}</tr></thead><tbody>
-      ${l.map((e) => `<tr class="${conflicto(e) ? 'bg-rose-50/60 dark:bg-rose-500/5' : ''}"><td><a class="font-bold hover:underline" href="/eventos/detalle?id=${e.id}">${esc(e.nombre)}</a>${conflicto(e) ? `<span class="ml-1 text-rose-600" title="Cruce de horario">${icon('alert', 'inline w-4 h-4')}</span>` : ''}</td>
-        <td class="whitespace-nowrap">${esc(fecha(e.fecha_inicio))}${e.fecha_fin !== e.fecha_inicio ? ' – ' + esc(fecha(e.fecha_fin)) : ''}</td><td class="whitespace-nowrap">${hora(e.hora_inicio)} – ${hora(e.hora_fin)}</td><td>${esc(e.lugar)}</td><td>${badgeEstadoEvento(e.estado)}</td>
+      ${l.map((e) => `<tr class="${conflicto(e) ? 'bg-rose-50/60 dark:bg-rose-500/5' : ''}"><td><a class="font-bold hover:underline" href="/eventos/detalle?id=${e.id}">${esc(contenido(e.nombre))}</a>${conflicto(e) ? `<span class="ml-1 text-rose-600" title="Cruce de horario">${icon('alert', 'inline w-4 h-4')}</span>` : ''}</td>
+        <td class="whitespace-nowrap">${esc(fecha(e.fecha_inicio))}${e.fecha_fin !== e.fecha_inicio ? ' – ' + esc(fecha(e.fecha_fin)) : ''}</td><td class="whitespace-nowrap">${hora(e.hora_inicio)} – ${hora(e.hora_fin)}</td><td>${esc(contenido(e.lugar))}</td><td>${badgeEstadoEvento(e.estado)}</td>
         ${admin ? `<td><button class="btn-outline btn-sm" data-reprog="${e.id}">${icon('calendar', 'w-3.5 h-3.5')}Reprogramar</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="6">${vacio('Sin eventos en este período', 'calendar')}</td></tr>`}
       </tbody></table></div>`;
   }

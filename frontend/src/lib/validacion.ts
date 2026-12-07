@@ -1,6 +1,7 @@
 // Validaciones del lado del cliente (espejo de las del backend)
 import { hoyISO, toast } from './ui';
 import { t } from './i18n';
+import { animar } from './movimiento';
 
 export const RX = {
   soloLetras: /^[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+(?:[ '][A-Za-zÁÉÍÓÚÜÑáéíóúüñ]+)*$/,
@@ -16,14 +17,26 @@ export type Regla = (v: Valor, form: HTMLFormElement) => string | null;
 const limpio = (v: string) => v.trim().replace(/\s+/g, ' ');
 
 export const R = {
-  requerido: (msg = 'Este campo es obligatorio'): Regla => (v) => (limpio(v) ? null : msg),
-  min: (n: number, msg?: string): Regla => (v) => (limpio(v).length >= n ? null : msg ?? `Debe tener al menos ${n} caracteres`),
-  max: (n: number, msg?: string): Regla => (v) => (limpio(v).length <= n ? null : msg ?? `Máximo ${n} caracteres`),
+  // [Actividad 23 · Micro-copy] Cada mensaje dice qué pasó y qué hacer para continuar.
+  requerido: (msg = 'Completa este dato para continuar'): Regla => (v) => (limpio(v) ? null : msg),
+  min: (n: number, msg?: string): Regla => (v) => (limpio(v).length >= n ? null : msg ?? `Escribe al menos ${n} caracteres; llevas ${limpio(v).length}`),
+  max: (n: number, msg?: string): Regla => (v) => (limpio(v).length <= n ? null : msg ?? `Usa como máximo ${n} caracteres; sobran ${limpio(v).length - n}`),
   soloLetras: (campo = 'Este campo'): Regla => (v) =>
     !limpio(v) || RX.soloLetras.test(limpio(v)) ? null : /\d/.test(v) ? `${campo} no puede contener números` : `${campo} solo puede contener letras`,
-  dni: (): Regla => (v) => (!v ? null : /\D/.test(v) ? 'El DNI solo puede contener números' : RX.dni.test(v) ? null : 'El DNI debe tener 8 dígitos'),
-  telefono: (): Regla => (v) => (!v ? null : /\D/.test(v) ? 'Solo números' : RX.telefono.test(v) ? null : 'Debe tener 9 dígitos y empezar con 9'),
-  email: (): Regla => (v) => (!v.trim() || RX.email.test(v.trim()) ? null : 'Ingresa un correo válido (ej. nombre@correo.com)'),
+  dni: (): Regla => (v) => (!v ? null : /\D/.test(v) ? 'El DNI lleva solo números, sin letras ni espacios' : RX.dni.test(v) ? null : v.length < 8 ? `El DNI tiene 8 números; te faltan ${8 - v.length}` : 'El DNI tiene exactamente 8 números'),
+  telefono: (): Regla => (v) => {
+    if (!v) return null;
+    if (/\D/.test(v)) return 'El celular lleva solo números, sin espacios ni guiones';
+    if (!v.startsWith('9')) return 'El celular empieza con 9 (ejemplo: 987654321)';
+    return RX.telefono.test(v) ? null : `El celular tiene 9 números; te faltan ${9 - v.length}`;
+  },
+  email: (): Regla => (v) => {
+    const x = v.trim();
+    if (!x || RX.email.test(x)) return null;
+    if (!x.includes('@')) return 'Al correo le falta la @ (ejemplo: nombre@correo.com)';
+    if (!/@[^\s@]+\.[^\s@]{2,}$/.test(x)) return 'Al correo le falta el final después de la @ (ejemplo: @gmail.com)';
+    return 'Revisa el correo: tiene espacios o símbolos que no van (ejemplo: nombre@correo.com)';
+  },
   password: (): Regla => (v) => {
     if (!v) return null;
     if (v.length < 8) return 'Mínimo 8 caracteres';
@@ -40,7 +53,7 @@ export const R = {
     const n = Number(v);
     return n < min ? `El mínimo es ${min}` : n > max ? `El máximo es ${max}` : null;
   },
-  fechaNoPasada: (msg = 'No puede ser una fecha pasada'): Regla => (v) => (!v || v >= hoyISO() ? null : msg),
+  fechaNoPasada: (msg = 'Esa fecha ya pasó: elige hoy o una fecha futura'): Regla => (v) => (!v || v >= hoyISO() ? null : msg),
   marcado: (msg: string): Regla => (v) => (v === 'true' ? null : msg),
 };
 
@@ -89,6 +102,7 @@ export class Validador {
     for (const nombre of Object.keys(reglas)) {
       const el = this.el(nombre);
       if (!el) continue;
+      envolverCheck(el);
       const evento = el instanceof HTMLInputElement && (el.type === 'checkbox' || el.type === 'file' || el.type === 'date' || el.type === 'time') ? 'change' : 'input';
       el.addEventListener('blur', () => { this.tocados.add(nombre); this.validarCampo(nombre); });
       el.addEventListener(evento, () => { if (this.tocados.has(nombre) || evento === 'change') this.validarCampo(nombre); });
@@ -140,7 +154,7 @@ export class Validador {
       const [campo, msg] = errores[0];
       const lab = this.etiqueta(campo);
       toast(lab ? `${t(lab)}: ${t(msg)}` : t(msg), 'error');
-    } else toast(t('Hay {n} datos por corregir. Revisa los campos marcados en rojo.').replace('{n}', String(errores.length)), 'error');
+    } else toast(t(`Faltan ${errores.length} datos para continuar. Te llevamos al primero marcado en rojo.`), 'error');
   }
 
   validarTodo() {
@@ -159,6 +173,8 @@ export class Validador {
       const el = this.el(primero);
       el?.focus();
       (el as HTMLElement)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      // Microinteracción: un solo vaivén corto en el campo que falta (Motion Spec: 300 ms)
+      animar(el instanceof HTMLElement ? (el.closest('.campo-mi') ?? el) : null, 'mi-sacudir');
     }
     return ok;
   }
@@ -181,6 +197,26 @@ export class Validador {
     this.form.querySelectorAll('[data-error]').forEach((e) => (e.textContent = ''));
     this.form.querySelectorAll('.invalido, .valido').forEach((e) => e.classList.remove('invalido', 'valido'));
   }
+}
+
+/**
+ * [Actividad 23 · Microinteracción] Check verde al final del campo cuando el dato es válido.
+ * Envuelve el <input> en <span class="campo-mi"> (no se usa en contraseñas, selects ni áreas de texto).
+ */
+function envolverCheck(el: Element) {
+  if (!(el instanceof HTMLInputElement)) return;
+  if (!['text', 'email', 'tel', 'number', 'search', 'url'].includes(el.type)) return;
+  const padre = el.parentElement;
+  if (!padre || padre.classList.contains('campo-mi') || padre.classList.contains('relative') || el.dataset.sinCheck !== undefined) return;
+  const caja = document.createElement('span');
+  caja.className = 'campo-mi block';
+  padre.insertBefore(caja, el);
+  caja.append(el);
+  const ic = document.createElement('span');
+  ic.className = 'mi-check';
+  ic.setAttribute('aria-hidden', 'true');
+  ic.innerHTML = '<svg viewBox="0 0 24 24" class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9" opacity=".25"/><path d="m8 12.5 2.6 2.6L16 9.5"/></svg>';
+  caja.append(ic);
 }
 
 /** Indicador de fortaleza de contraseña */

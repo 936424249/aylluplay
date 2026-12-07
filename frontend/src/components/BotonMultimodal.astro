@@ -1,0 +1,197 @@
+---
+/**
+ * BotonMultimodal.astro — AylluPlay
+ * Botón de confirmación con redundancia sensorial. Usa el sistema existente lib/feedback.ts:
+ *   VISUAL  : se hunde al presionar → «Aprobando…» → verde con ✓ (éxito) o rojo con ⓘ (error)
+ *   AUDITIVO: feedback.progreso() mientras espera, feedback.exito() / feedback.error() al terminar
+ *   HÁPTICO : micro-pulso de 10 ms al presionar + patrones de feedback.ts (40 ms éxito, 3×200 ms error)
+ * Las preferencias de sonido, vibración y volumen son las mismas de PreferenciasFeedback.astro (WCAG 1.4.2).
+ * Accesibilidad (WCAG 4.1.2): <button> nativo, nombre = texto visible, contexto con aria-describedby,
+ * estado con aria-busy / aria-disabled y anuncio en role="status" / role="alert" (WCAG 4.1.3).
+ *
+ * Uso:
+ *   <BotonMultimodal label="Aprobar" loadingLabel="Aprobando" successLabel="Aprobado"
+ *     context="Inscripción de Los Pumas FC en Fulbito Relámpago"
+ *     successMessage="Inscripción de Los Pumas FC aprobada"
+ *     ruta="/participantes/14" metodo="PUT" datos={{ estado: 'confirmado' }} />
+ * Sin «ruta», el botón funciona en modo demostración (simula la respuesta).
+ */
+interface Props {
+  label: string;
+  loadingLabel?: string;
+  successLabel?: string;
+  errorLabel?: string;
+  context?: string;
+  successMessage?: string;
+  errorMessage?: string;
+  ruta?: string;                                   // ruta de la API, igual que en api(`/eventos/1`)
+  metodo?: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+  datos?: Record<string, unknown>;                 // cuerpo JSON que se envía
+  simular?: 'exito' | 'error';                     // solo para el modo demostración
+  id?: string;
+}
+const {
+  label,
+  loadingLabel = 'Procesando',
+  successLabel = 'Listo',
+  errorLabel = 'Reintentar',
+  context,
+  successMessage = `${label}: acción completada`,
+  errorMessage = 'No se pudo completar la acción. Revisa tu conexión e inténtalo de nuevo.',
+  ruta,
+  metodo = 'PUT',
+  datos,
+  simular = 'exito',
+  id = `bm-${Math.random().toString(36).slice(2, 8)}`,
+} = Astro.props;
+const descId = `${id}-desc`;
+---
+<div
+  class="bm"
+  data-boton-multimodal
+  data-ruta={ruta}
+  data-metodo={metodo}
+  data-datos={datos ? JSON.stringify(datos) : undefined}
+  data-simular={simular}
+  data-loading={loadingLabel}
+  data-success={successLabel}
+  data-error={errorLabel}
+  data-msg-success={successMessage}
+  data-msg-error={errorMessage}
+>
+  <button type="button" id={id} class="bm-btn" data-state="idle" aria-describedby={context ? descId : undefined}>
+    <span class="bm-icon" aria-hidden="true">
+      <svg class="i-idle" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" /></svg>
+      <span class="i-load"><i></i><i></i><i></i></span>
+      <svg class="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7" /></svg>
+      <svg class="i-err" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" /><path d="M12 7v6M12 17h.01" /></svg>
+    </span>
+    <span class="bm-label">{label}</span>
+  </button>
+  {context && <span id={descId} class="bm-sr">{context}</span>}
+  <p class="bm-sr" role="status" aria-live="polite" data-live-polite></p>
+  <p class="bm-sr" role="alert" data-live-alert></p>
+</div>
+
+<style>
+  .bm { display: inline-flex; }
+  .bm-btn {
+    --bm-bg: #FF7A28; --bm-fg: #111214;                       /* 7,6:1 */
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    min-width: 132px; min-height: 44px; padding: 0 20px;      /* objetivo táctil ≥ 44 px */
+    border: 0; border-radius: 999px; cursor: pointer;
+    font: 600 15px/1 inherit; font-family: inherit;
+    background: var(--bm-bg); color: var(--bm-fg);
+    box-shadow: 0 8px 16px rgb(255 122 40 / .30);
+    transition: transform 90ms ease-out, box-shadow 90ms ease-out, background-color 160ms ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .bm-btn:hover { box-shadow: 0 10px 22px rgb(255 122 40 / .45); }
+  .bm-btn:focus-visible { outline: 3px solid #93C5FD; outline-offset: 3px; }
+  /* Microinteracción: el control «se hunde» como un botón físico */
+  .bm-btn[data-pressed] { transform: scale(.96) translateY(1px); box-shadow: inset 0 2px 4px rgb(0 0 0 / .28), 0 2px 4px rgb(255 122 40 / .25); }
+
+  .bm-icon { width: 20px; height: 20px; display: inline-grid; place-items: center; }
+  .bm-icon > * { grid-area: 1 / 1; display: none; }
+  .bm-icon svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+  .bm-btn[data-state="idle"] .i-idle, .bm-btn[data-state="loading"] .i-load,
+  .bm-btn[data-state="success"] .i-ok, .bm-btn[data-state="error"] .i-err { display: inline-flex; }
+
+  .i-load { gap: 3px; align-items: center; }
+  .i-load i { width: 5px; height: 5px; border-radius: 50%; background: currentColor; animation: bm-pulse 1000ms infinite ease-in-out; }
+  .i-load i:nth-child(2) { animation-delay: 160ms; } .i-load i:nth-child(3) { animation-delay: 320ms; }
+
+  .bm-btn[data-state="loading"] { --bm-bg: #7A3A14; --bm-fg: #FFFFFF; box-shadow: none; cursor: progress; }
+  .bm-btn[data-state="success"] { --bm-bg: #15803D; --bm-fg: #FFFFFF; cursor: default; box-shadow: 0 0 0 4px rgb(21 128 61 / .25); animation: bm-pop 260ms cubic-bezier(.34,1.56,.64,1); }
+  .bm-btn[data-state="error"]   { --bm-bg: #B91C1C; --bm-fg: #FFFFFF; box-shadow: 0 0 0 4px rgb(185 28 28 / .22); animation: bm-shake 220ms ease-in-out; }
+  .bm-btn[data-state="success"] .i-ok path { stroke-dasharray: 24; stroke-dashoffset: 24; animation: bm-draw 260ms ease-out forwards; }
+
+  @keyframes bm-pulse { 0%, 100% { opacity: .3; transform: scale(.8); } 50% { opacity: 1; transform: scale(1); } }
+  @keyframes bm-pop   { 0% { transform: scale(.94); } 60% { transform: scale(1.04); } 100% { transform: scale(1); } }
+  @keyframes bm-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+  @keyframes bm-draw  { to { stroke-dashoffset: 0; } }
+
+  @media (prefers-reduced-motion: reduce) {
+    .bm-btn, .bm-btn[data-state] { animation: none !important; transition: background-color 120ms linear; }
+    .bm-btn[data-pressed] { transform: none; }
+    .i-load i { animation: none; opacity: 1; }
+    .bm-btn[data-state="success"] .i-ok path { animation: none; stroke-dashoffset: 0; }
+  }
+  .bm-sr { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+</style>
+
+<script>
+  import { feedback, leerPrefs } from '../lib/feedback';
+  import { api } from '../lib/api';
+
+  const ESPERA_MAX = 8000; // si la API no responde en 8 s, se muestra el error
+
+  async function ejecutar(raiz: HTMLElement) {
+    const { ruta, metodo, datos, simular } = raiz.dataset;
+    if (!ruta) {                                            // modo demostración
+      await new Promise((r) => setTimeout(r, 1200));
+      if (simular === 'error') throw new Error('simulado');
+      return;
+    }
+    await Promise.race([
+           api(ruta, { method: metodo, body: datos ? JSON.parse(datos) : undefined } as any),
+      new Promise((_, no) => setTimeout(() => no(new Error('tiempo agotado')), ESPERA_MAX)),
+    ]);
+  }
+
+  function preparar(raiz: HTMLElement) {
+    const btn = raiz.querySelector<HTMLButtonElement>('.bm-btn')!;
+    const texto = raiz.querySelector<HTMLElement>('.bm-label')!;
+    const vozCortes = raiz.querySelector<HTMLElement>('[data-live-polite]')!;
+    const vozAlerta = raiz.querySelector<HTMLElement>('[data-live-alert]')!;
+    const d = raiz.dataset;
+
+    const estado = (e: string, t: string) => {
+      btn.dataset.state = e;
+      texto.textContent = t;
+      btn.setAttribute('aria-busy', String(e === 'loading'));
+      // aria-disabled (no disabled) para no perder el foco del teclado ni del lector de pantalla
+      btn.setAttribute('aria-disabled', String(e === 'loading' || e === 'success'));
+    };
+    const bloqueado = () => btn.getAttribute('aria-disabled') === 'true';
+
+    const presionar = () => {
+      if (bloqueado()) return;
+      btn.dataset.pressed = '';                                       // canal visual inmediato
+      if (leerPrefs().vibracion) { try { navigator.vibrate?.(10); } catch {} } // canal háptico inmediato
+    };
+    const soltar = () => { delete btn.dataset.pressed; };
+
+    btn.addEventListener('pointerdown', presionar);
+    ['pointerup', 'pointerleave', 'pointercancel', 'blur'].forEach((ev) => btn.addEventListener(ev, soltar));
+    btn.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') presionar(); });
+    btn.addEventListener('keyup', soltar);
+
+    btn.addEventListener('click', async () => {
+      if (bloqueado()) return;                                        // evita el doble envío
+      soltar();
+      vozAlerta.textContent = '';
+      estado('loading', d.loading!);
+      vozCortes.textContent = `${d.loading}…`;
+      const pararProgreso = feedback.progreso();                      // tics sonoros + micro-pulsos mientras espera
+      let ok = true;
+      try { await ejecutar(raiz); } catch { ok = false; }
+      // Sincronía: los tres canales del resultado se disparan en el mismo frame
+      requestAnimationFrame(() => {
+        pararProgreso();
+        if (ok) {
+          estado('success', d.success!);
+          vozCortes.textContent = d.msgSuccess!;
+          feedback.exito();                                           // sonido + vibración de éxito
+        } else {
+          estado('error', d.error!);
+          vozAlerta.textContent = d.msgError!;
+          feedback.error();                                           // sonido + vibración de error
+        }
+        raiz.dispatchEvent(new CustomEvent(ok ? 'multimodal:exito' : 'multimodal:error', { bubbles: true }));
+      });
+    });
+  }
+
+  document.querySelectorAll<HTMLElement>('[data-boton-multimodal]').forEach(preparar);
+</script>

@@ -1,0 +1,78 @@
+---
+// =====================================================================
+//  500 · Fallo del servidor o de la aplicación (Actividad 24)
+//  Se llega aquí desde el panel de recuperación ("Más opciones de ayuda")
+//  o cuando Astro no puede armar una página. Ofrece reintentar volviendo
+//  a la pantalla de origen, revisa en vivo el estado del servicio y
+//  recuerda que los borradores siguen guardados.
+// =====================================================================
+import ErrorLayout from '../layouts/ErrorLayout.astro';
+import Icon from '../components/Icon.astro';
+---
+<ErrorLayout titulo="Algo falló">
+  <span class="flex h-20 w-20 items-center justify-center rounded-3xl bg-rose-100 text-rose-600 dark:bg-rose-500/15 dark:text-rose-300"><Icon name="server" class="w-11 h-11" /></span>
+  <p class="mt-5 text-sm font-bold tracking-widest text-rose-600 uppercase dark:text-rose-300"><span data-i18n>Error</span> <span id="codigo">500</span></p>
+  <h1 class="mt-1 text-3xl font-extrabold text-navy-900 sm:text-4xl dark:text-white" data-i18n>Algo falló de nuestro lado</h1>
+  <p class="mt-3 max-w-xl text-slate-600 dark:text-slate-300" data-i18n>No es tu culpa. El servicio no pudo completar lo que pediste. Lo que estabas escribiendo quedó guardado en este dispositivo.</p>
+
+  <div class="mt-6 flex flex-wrap justify-center gap-2">
+    <a id="btn-reintentar" href="/" class="btn-primary"><Icon name="refresh" class="w-4 h-4" /><span data-i18n>Reintentar</span></a>
+    <a href="/" class="btn-outline"><Icon name="home" class="w-4 h-4" /><span data-i18n>Volver al inicio</span></a>
+    <a href="/reclamos" class="btn-ghost"><Icon name="message" class="w-4 h-4" /><span data-i18n>Avisar del problema</span></a>
+  </div>
+
+  <section class="card mt-8 w-full max-w-md p-5 text-left" aria-labelledby="estado-titulo">
+    <div class="flex items-center justify-between gap-3">
+      <h2 id="estado-titulo" class="card-title !text-base"><Icon name="server" class="w-5 h-5 text-brand-500" /><span data-i18n>Estado del servicio</span></h2>
+      <button type="button" id="btn-revisar" class="btn-outline btn-sm"><Icon name="refresh" class="w-4 h-4" /><span data-i18n>Revisar de nuevo</span></button>
+    </div>
+    <ul class="mt-4 space-y-2 text-sm" aria-live="polite">
+      <li class="flex items-center justify-between gap-3"><span data-i18n>Tu conexión a internet</span><span id="st-red" class="badge"></span></li>
+      <li class="flex items-center justify-between gap-3"><span data-i18n>Servidor de AylluPlay</span><span id="st-api" class="badge"></span></li>
+      <li class="flex items-center justify-between gap-3"><span data-i18n>Base de datos</span><span id="st-bd" class="badge"></span></li>
+    </ul>
+    <p id="st-consejo" class="hint mt-3"></p>
+  </section>
+</ErrorLayout>
+
+<script>
+  import { API_URL } from '../lib/config';
+  import { t } from '../lib/i18n';
+  import { icon } from '../lib/icons';
+
+  const p = new URLSearchParams(location.search);
+  const desde = p.get('desde');
+  if (p.get('codigo') && p.get('codigo') !== '0') document.getElementById('codigo')!.textContent = p.get('codigo')!;
+  if (desde && desde.startsWith('/')) (document.getElementById('btn-reintentar') as HTMLAnchorElement).href = desde;
+
+  const pintar = (id: string, ok: boolean | null) => {
+    const el = document.getElementById(id)!;
+    el.className = `badge ${ok === null ? 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300' : ok ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300' : 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300'}`;
+    el.innerHTML = ok === null ? `${icon('clock', 'w-3.5 h-3.5')}${t('Revisando…')}` : ok ? `${icon('check', 'w-3.5 h-3.5')}${t('Funciona')}` : `${icon('x', 'w-3.5 h-3.5')}${t('Sin respuesta')}`;
+  };
+
+  async function revisar() {
+    ['st-red', 'st-api', 'st-bd'].forEach((i) => pintar(i, null));
+    const red = navigator.onLine;
+    pintar('st-red', red);
+    let api = false, bd = false;
+    try {
+      const r = await fetch(`${API_URL}/api/health`, { cache: 'no-store' });
+      api = true;
+      bd = r.ok;
+    } catch {}
+    pintar('st-api', api);
+    pintar('st-bd', api ? bd : false);
+    document.getElementById('st-consejo')!.textContent = !red
+      ? t('Revisa el wifi o los datos móviles y vuelve a intentarlo.')
+      : !api
+        ? t('El servidor no responde. Si eres el administrador, verifica que el backend esté encendido.')
+        : !bd
+          ? t('El servidor responde pero no la base de datos. Si eres el administrador, enciende MySQL en XAMPP.')
+          : t('Todo funciona de nuevo. Pulsa “Reintentar” para volver a donde estabas.');
+  }
+  document.getElementById('btn-revisar')!.addEventListener('click', revisar);
+  window.addEventListener('online', revisar);
+  window.addEventListener('offline', revisar);
+  revisar();
+</script>

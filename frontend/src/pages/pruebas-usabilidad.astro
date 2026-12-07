@@ -1,0 +1,459 @@
+---
+// =====================================================================
+//  Pruebas con usuarios (Actividades 20, 26 y 27)
+//  Guion Think-Aloud · Sesiones · Escala SAM · SUS · Métricas · Bitácora
+// =====================================================================
+import AppLayout from '../layouts/AppLayout.astro';
+import Icon from '../components/Icon.astro';
+const pestañas = [
+  { id: 'guion', label: 'Guion de tareas', icon: 'list' },
+  { id: 'sesiones', label: 'Sesiones', icon: 'users' },
+  { id: 'resultados', label: 'Métricas', icon: 'chart' },
+  { id: 'sam', label: 'Escala SAM', icon: 'smile' },
+  { id: 'bitacora', label: 'Bitácora', icon: 'note' },
+];
+---
+<AppLayout titulo="Pruebas con usuarios" activo="pruebas">
+  <div class="mb-6 flex flex-wrap items-center gap-3">
+    <span class="rounded-2xl bg-brand-100 p-3 text-brand-600 dark:bg-brand-500/15"><Icon name="clipboard" class="w-7 h-7" /></span>
+    <div class="min-w-0 flex-1">
+      <h1 class="text-3xl font-extrabold text-navy-900 dark:text-white" data-i18n>Pruebas con usuarios</h1>
+      <p class="text-slate-500 dark:text-slate-400" data-i18n>Think-Aloud, escala SAM, tiempo en tarea, tasa de éxito y cuestionario SUS en un solo lugar.</p>
+    </div>
+    <div class="flex flex-wrap gap-2">
+      <button id="btn-json" class="btn-outline btn-sm"><Icon name="download" class="w-4 h-4" /><span data-i18n>Copia de seguridad</span></button>
+      <label class="btn-outline btn-sm cursor-pointer"><Icon name="upload2" class="w-4 h-4" /><span data-i18n>Importar</span><input id="in-json" type="file" accept="application/json" class="sr-only" /></label>
+      <button id="btn-borrar" class="btn-ghost btn-sm !text-rose-600"><Icon name="trash" class="w-4 h-4" /><span data-i18n>Borrar todo</span></button>
+    </div>
+  </div>
+
+  <div id="tabs" class="mb-5 flex gap-2 overflow-x-auto pb-1" role="tablist" aria-label="Secciones de la prueba">
+    {pestañas.map((p, i) => (
+      <button type="button" role="tab" class="chip-tab" id={`tab-${p.id}`} aria-controls={`pn-${p.id}`} aria-selected={i === 0 ? 'true' : 'false'} data-tab={p.id}><Icon name={p.icon} class="w-4 h-4" /><span data-i18n>{p.label}</span></button>
+    ))}
+  </div>
+
+  <!-- 1. GUION -->
+  <section id="pn-guion" role="tabpanel" aria-labelledby="tab-guion" class="grid gap-6 xl:grid-cols-[1fr_380px]">
+    <div class="space-y-4">
+      <div id="lista-tareas" class="space-y-4"></div>
+      <div class="card p-5">
+        <h2 class="card-title mb-3"><Icon name="smile" class="w-5 h-5 text-brand-500" /><span data-i18n>Flujos críticos para la escala SAM</span></h2>
+        <div class="grid gap-3 sm:grid-cols-2">
+          <div><label for="flujo-A" class="label"><span data-i18n>Flujo</span> A</label><input id="flujo-A" class="input" data-flujo="A" maxlength="80" /></div>
+          <div><label for="flujo-B" class="label"><span data-i18n>Flujo</span> B</label><input id="flujo-B" class="input" data-flujo="B" maxlength="80" /></div>
+        </div>
+      </div>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button id="btn-restablecer" class="btn-outline"><Icon name="refresh" class="w-4 h-4" /><span data-i18n>Restablecer guion</span></button>
+        <button id="btn-guardar-guion" class="btn-primary"><Icon name="save" class="w-4 h-4" /><span data-i18n>Guardar guion</span></button>
+      </div>
+    </div>
+    <aside class="space-y-4">
+      <div class="card p-5">
+        <h2 class="card-title mb-3"><Icon name="mic" class="w-5 h-5 text-brand-500" /><span data-i18n>Protocolo Think-Aloud</span></h2>
+        <p class="mb-2 text-sm font-semibold" data-i18n>Lee esto a la persona antes de empezar:</p>
+        <blockquote class="rounded-xl bg-slate-50 p-3 text-sm italic text-slate-700 dark:bg-white/5 dark:text-slate-200" data-i18n>Gracias por ayudarnos. No te estamos evaluando a ti, sino a la aplicación. Te daré 3 tareas; mientras las haces, di en voz alta todo lo que piensas: qué buscas, qué esperas que pase y qué te confunde. Grabaremos la pantalla y tu voz solo para mejorar AylluPlay.</blockquote>
+        <p class="mt-4 mb-1 text-sm font-semibold" data-i18n>Reglas para quien modera</p>
+        <ul class="list-disc space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
+          <li data-i18n>No señales dónde hacer clic ni expliques la pantalla.</li>
+          <li data-i18n>Si se queda callada, pregunta: «¿Qué estás pensando ahora?».</li>
+          <li data-i18n>Si pide ayuda, primero devuélvele la pregunta; si se bloquea más de 1 minuto, ayuda y marca «Con ayuda».</li>
+          <li data-i18n>Anota cada duda, error o bloqueo en el momento (botón «Anotar hallazgo»).</li>
+        </ul>
+      </div>
+      <div class="card p-5 text-sm text-slate-600 dark:text-slate-300">
+        <h2 class="card-title mb-2 !text-base"><Icon name="info" class="w-5 h-5 text-brand-500" /><span data-i18n>Cómo se calcula</span></h2>
+        <ul class="space-y-1.5">
+          <li><b data-i18n>Tasa de éxito:</b> <span data-i18n>tareas logradas sin ayuda ÷ personas evaluadas × 100.</span></li>
+          <li><b data-i18n>Tiempo en tarea:</b> <span data-i18n>promedio de segundos de quienes la lograron.</span></li>
+          <li><b>SUS:</b> <span data-i18n>ítems impares (respuesta − 1), pares (5 − respuesta); la suma × 2,5. Meta: más de 80.</span></li>
+          <li><b>SAM:</b> <span data-i18n>escala de 1 a 9 en agrado, activación y control.</span></li>
+        </ul>
+      </div>
+    </aside>
+  </section>
+
+  <!-- 2. SESIONES -->
+  <section id="pn-sesiones" role="tabpanel" aria-labelledby="tab-sesiones" class="grid gap-6 xl:grid-cols-[380px_1fr]" hidden>
+    <form id="form-sesion" class="card space-y-3 p-5" data-sin-borrador>
+      <h2 class="card-title"><Icon name="userPlus" class="w-5 h-5 text-brand-500" /><span data-i18n>Nueva sesión</span></h2>
+      <div><label for="s-alias" class="label req" data-i18n>Nombre o alias del participante</label><input id="s-alias" name="alias" class="input" maxlength="60" placeholder="Ej.: Vecina de la Av. Arenas" data-i18n-ph /><p class="field-error" data-error="alias"></p></div>
+      <div><label for="s-perfil" class="label" data-i18n>Perfil</label>
+        <select id="s-perfil" name="perfil" class="input">
+          <option data-i18n>Vecino(a) de la comunidad</option><option data-i18n>Organizador(a) de eventos</option><option data-i18n>Dirigente vecinal</option><option data-i18n>Estudiante de otro grupo</option><option data-i18n>Otro</option>
+        </select></div>
+      <label class="flex items-start gap-2 text-sm"><input type="checkbox" name="consiente" class="mt-1 h-4 w-4 accent-brand-500" /><span data-i18n>La persona aceptó participar y que se grabe la pantalla y su voz.</span></label>
+      <p class="field-error" data-error="consiente"></p>
+      <button class="btn-primary w-full"><Icon name="play" class="w-4 h-4" /><span data-i18n>Iniciar sesión de prueba</span></button>
+      <p class="hint" data-i18n>Se abrirá un panel flotante en todas las pantallas con la tarea, el cronómetro y los botones de resultado. Atajo para ocultarlo: Alt + U.</p>
+    </form>
+    <div class="card overflow-hidden">
+      <div class="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
+        <h2 class="card-title !text-base"><Icon name="users" class="w-5 h-5 text-brand-500" /><span data-i18n>Participantes evaluados</span></h2>
+        <span id="cuenta-part" class="badge bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200"></span>
+      </div>
+      <div class="overflow-x-auto"><table class="tabla"><thead><tr><th>ID</th><th data-i18n>Participante</th><th data-i18n>Tareas</th><th>SAM</th><th>SUS</th><th data-i18n>Acciones</th></tr></thead><tbody id="tb-part"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- 3. MÉTRICAS -->
+  <section id="pn-resultados" role="tabpanel" aria-labelledby="tab-resultados" class="space-y-6" hidden>
+    <div id="kpis" class="grid grid-cols-2 gap-4 xl:grid-cols-4"></div>
+    <div class="card overflow-hidden">
+      <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 dark:border-white/10">
+        <h2 class="card-title !text-base"><Icon name="timer" class="w-5 h-5 text-brand-500" /><span data-i18n>Tasa de éxito y tiempo en tarea</span></h2>
+        <button id="btn-csv-met" class="btn-outline btn-sm"><Icon name="sheet" class="w-4 h-4" /><span data-i18n>Exportar hoja de métricas (CSV)</span></button>
+      </div>
+      <p class="px-5 pt-3 text-xs text-slate-500 dark:text-slate-400" data-i18n>Toca una celda para corregir un resultado registrado a mano.</p>
+      <div class="overflow-x-auto"><table class="tabla" id="tabla-tareas"></table></div>
+    </div>
+    <div class="card overflow-hidden">
+      <div class="border-b border-slate-100 px-5 py-4 dark:border-white/10"><h2 class="card-title !text-base"><Icon name="clipboard" class="w-5 h-5 text-brand-500" /><span data-i18n>Puntaje SUS por participante</span></h2></div>
+      <div class="overflow-x-auto"><table class="tabla" id="tabla-sus"></table></div>
+    </div>
+    <div class="card p-5">
+      <h2 class="card-title mb-3"><Icon name="flag" class="w-5 h-5 text-brand-500" /><span data-i18n>Brechas detectadas y acciones correctivas</span></h2>
+      <ul id="brechas" class="space-y-2 text-sm"></ul>
+    </div>
+  </section>
+
+  <!-- 4. SAM -->
+  <section id="pn-sam" role="tabpanel" aria-labelledby="tab-sam" class="space-y-6" hidden>
+    <div class="card p-5">
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="card-title"><Icon name="smile" class="w-5 h-5 text-brand-500" /><span data-i18n>Resumen de la escala SAM</span></h2>
+          <p class="mt-1 text-sm text-slate-500 dark:text-slate-400" data-i18n>Valencia: 1 molesto · 9 contento. Activación: 1 calmado · 9 estresado. Dominio: 1 sin control · 9 en control.</p>
+        </div>
+        <button id="btn-csv-sam" class="btn-outline btn-sm"><Icon name="sheet" class="w-4 h-4" /><span data-i18n>Exportar SAM (CSV)</span></button>
+      </div>
+      <div id="sam-resumen" class="mt-5 grid gap-4 md:grid-cols-2"></div>
+    </div>
+    <div class="card overflow-hidden">
+      <div class="border-b border-slate-100 px-5 py-4 dark:border-white/10"><h2 class="card-title !text-base"><Icon name="list" class="w-5 h-5 text-brand-500" /><span data-i18n>Registro SAM por participante</span></h2></div>
+      <div class="overflow-x-auto"><table class="tabla" id="tabla-sam"></table></div>
+    </div>
+  </section>
+
+  <!-- 5. BITÁCORA -->
+  <section id="pn-bitacora" role="tabpanel" aria-labelledby="tab-bitacora" class="space-y-6" hidden>
+    <form id="form-nota" class="card grid gap-3 p-5 md:grid-cols-[140px_110px_140px_1fr_auto] md:items-end" data-sin-borrador>
+      <div><label for="n-part" class="label" data-i18n>Participante</label><select id="n-part" name="participante" class="input"></select></div>
+      <div><label for="n-tarea" class="label" data-i18n>Tarea</label><select id="n-tarea" name="tarea" class="input"></select></div>
+      <div><label for="n-tipo" class="label" data-i18n>Tipo</label><select id="n-tipo" name="tipo" class="input"><option value="duda" data-i18n>Duda</option><option value="error" data-i18n>Error</option><option value="bloqueo" data-i18n>Bloqueo</option><option value="comentario" data-i18n>Comentario</option></select></div>
+      <div><label for="n-texto" class="label" data-i18n>Observación</label><input id="n-texto" name="texto" class="input" maxlength="300" placeholder="Lo que dijo o hizo la persona" data-i18n-ph /></div>
+      <button class="btn-primary"><Icon name="plus" class="w-4 h-4" /><span data-i18n>Agregar</span></button>
+    </form>
+    <div class="flex justify-end"><button id="btn-csv-bit" class="btn-outline btn-sm"><Icon name="sheet" class="w-4 h-4" /><span data-i18n>Exportar bitácora (CSV)</span></button></div>
+    <div id="bitacora" class="space-y-4"></div>
+  </section>
+</AppLayout>
+
+<script>
+  import {
+    leer, guardar, actualizar, participante, siguienteId, resumen, puntajeSUS, adjetivoSUS, redondear, uid,
+    exportarMetricas, exportarSAM, exportarBitacora, exportarJSON, TAREAS_DEF, FLUJOS_DEF, SUS_ITEMS,
+    type Datos, type Estado, type Flujo,
+  } from '../lib/usabilidad';
+  import { abrirSAM, abrirSUS } from '../lib/cuestionarios';
+  import { $, $$, esc, toast, confirmar } from '../lib/ui';
+  import { Validador, R } from '../lib/validacion';
+  import { t } from '../lib/i18n';
+  import { icon } from '../lib/icons';
+
+  // ---------------------------------------------------------------- pestañas
+  function verTab(id: string) {
+    $$('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === id)));
+    $$('[role="tabpanel"]').forEach((p) => (p.hidden = p.id !== `pn-${id}`));
+    history.replaceState(null, '', `#${id}`);
+  }
+  $('#tabs').addEventListener('click', (e) => { const b = (e.target as HTMLElement).closest<HTMLElement>('[data-tab]'); if (b) verTab(b.dataset.tab!); });
+  $('#tabs').addEventListener('keydown', (e) => {
+    const tabs = $$<HTMLElement>('[data-tab]');
+    const i = tabs.indexOf(document.activeElement as HTMLElement);
+    if (i < 0 || !['ArrowRight', 'ArrowLeft'].includes(e.key)) return;
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    n.focus(); verTab(n.dataset.tab!);
+  });
+
+  const ESTADOS: Record<Estado, { txt: string; cls: string; ic: string }> = {
+    exito: { txt: 'Lo logró', cls: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', ic: 'check' },
+    ayuda: { txt: 'Con ayuda', cls: 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', ic: 'hand' },
+    fallo: { txt: 'No lo logró', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-500/15 dark:text-rose-300', ic: 'x' },
+  };
+  const pct = (n: number | null) => (n === null ? '—' : `${redondear(n)} %`);
+  const seg = (n: number | null) => (n === null ? '—' : `${redondear(n)} s`);
+
+  // ---------------------------------------------------------------- guion
+  function pintarGuion(d: Datos) {
+    $('#lista-tareas').innerHTML = d.tareas.map((x, i) => `
+      <fieldset class="card space-y-3 p-5" data-tarea="${i}">
+        <legend class="sr-only">${esc(x.id)}</legend>
+        <div class="flex items-center gap-3"><span class="flex h-9 w-9 items-center justify-center rounded-xl bg-navy-800 font-bold text-white">${i + 1}</span>
+          <input class="input !text-base font-bold" data-k="titulo" value="${esc(t(x.titulo))}" aria-label="${t('Nombre de la tarea')}" maxlength="60"></div>
+        <div><label class="label">${t('Instrucción que lee el participante (sin pistas de dónde hacer clic)')}</label><textarea class="input" rows="2" data-k="instruccion" maxlength="400">${esc(t(x.instruccion))}</textarea></div>
+        <div><label class="label">${t('Criterio de éxito')}</label><input class="input" data-k="criterio" value="${esc(t(x.criterio))}" maxlength="200"></div>
+        <div class="grid gap-3 sm:grid-cols-3">
+          <div><label class="label">${t('Pantalla de inicio')}</label><input class="input" data-k="inicio" value="${esc(x.inicio)}" maxlength="80"></div>
+          <div><label class="label">${t('Tiempo esperado (s)')}</label><input class="input" type="number" min="10" max="900" data-k="esperado" value="${x.esperado}"></div>
+          <div><label class="label">${t('Flujo SAM')}</label><select class="input" data-k="flujo"><option value="">${t('Ninguno')}</option><option value="A" ${x.flujo === 'A' ? 'selected' : ''}>A</option><option value="B" ${x.flujo === 'B' ? 'selected' : ''}>B</option></select></div>
+        </div>
+      </fieldset>`).join('');
+    $$<HTMLInputElement>('[data-flujo]').forEach((i) => (i.value = t(d.flujos[i.dataset.flujo as Flujo])));
+  }
+  $('#btn-guardar-guion').addEventListener('click', () => {
+    actualizar((d) => {
+      $$('[data-tarea]').forEach((f) => {
+        const x = d.tareas[Number(f.dataset.tarea)];
+        const v = (k: string) => (f.querySelector(`[data-k="${k}"]`) as HTMLInputElement).value.trim();
+        // si el texto no cambió (solo se ve traducido), se conserva el original en español
+        const val = (k: 'titulo' | 'instruccion' | 'criterio') => (v(k) && v(k) !== t(x[k]) ? v(k) : x[k]);
+        x.titulo = val('titulo'); x.instruccion = val('instruccion'); x.criterio = val('criterio');
+        x.inicio = v('inicio').startsWith('/') ? v('inicio') : '/';
+        x.esperado = Math.max(10, Number(v('esperado')) || x.esperado);
+        x.flujo = (v('flujo') || null) as Flujo | null;
+      });
+      $$<HTMLInputElement>('[data-flujo]').forEach((i) => { const f = i.dataset.flujo as Flujo; if (i.value.trim() && i.value.trim() !== t(d.flujos[f])) d.flujos[f] = i.value.trim(); });
+    });
+    toast(t('Guion guardado. Las próximas sesiones usarán estas tareas.'));
+  });
+  $('#btn-restablecer').addEventListener('click', async () => {
+    if (!(await confirmar({ titulo: t('Restablecer guion'), mensaje: t('Se volverán a poner las 3 tareas originales. Los resultados ya registrados no se borran.'), boton: t('Restablecer') }))) return;
+    actualizar((d) => { d.tareas = structuredClone(TAREAS_DEF); d.flujos = { ...FLUJOS_DEF }; });
+    pintarTodo();
+    toast(t('Guion restablecido'));
+  });
+
+  // ---------------------------------------------------------------- sesiones
+  const fs = $<HTMLFormElement>('#form-sesion');
+  const vs = new Validador(fs, { alias: [R.requerido('Escribe un nombre o alias para identificar la sesión'), R.max(60)], consiente: [R.marcado('Antes de grabar, confirma que la persona aceptó participar')] });
+  fs.addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!vs.validarTodo()) return;
+    const d = actualizar((d) => {
+      const id = siguienteId(d);
+      d.participantes.push({ id, alias: (fs.alias as HTMLInputElement).value.trim(), perfil: (fs.perfil as HTMLSelectElement).value, fecha: new Date().toISOString(), resultados: {}, sam: {}, sus: null, notas: [] });
+      d.sesion = { participante: id, tarea: 0, inicio: null, acumulado: 0, pausado: false, fase: 'tarea' };
+    });
+    sessionStorage.setItem('ap_flash', t(`Sesión de ${d.sesion!.participante} lista. Pulsa «Empezar tarea» en el panel cuando la persona esté preparada.`));
+    location.href = d.tareas[0].inicio;
+  });
+
+  function pintarSesiones(d: Datos) {
+    $('#cuenta-part').textContent = t(`${d.participantes.length} personas`);
+    $('#tb-part').innerHTML = d.participantes.length ? d.participantes.map((p) => {
+      const hechas = d.tareas.filter((x) => p.resultados[x.id]).length;
+      const samN = (['A', 'B'] as Flujo[]).filter((f) => p.sam[f]).length;
+      const sus = puntajeSUS(p.sus);
+      const activa = d.sesion?.participante === p.id;
+      return `<tr>
+        <td class="font-bold" data-no-traducir>${esc(p.id)}</td>
+        <td><b class="block" data-no-traducir>${esc(p.alias)}</b><small class="text-slate-500">${esc(t(p.perfil))}</small></td>
+        <td>${hechas}/${d.tareas.length}</td>
+        <td>${samN}/2</td>
+        <td>${sus === null ? '—' : `<b>${sus}</b>`}</td>
+        <td><div class="flex flex-wrap gap-1.5">
+          ${activa ? `<span class="badge bg-rose-100 text-rose-700">${icon('record', 'w-3 h-3')}${t('En curso')}</span>` : hechas < d.tareas.length ? `<button class="btn-outline btn-sm" data-continuar="${p.id}">${icon('play', 'w-3.5 h-3.5')}${t('Continuar')}</button>` : ''}
+          <button class="btn-outline btn-sm" data-sam="${p.id}" data-f="A">SAM A</button>
+          <button class="btn-outline btn-sm" data-sam="${p.id}" data-f="B">SAM B</button>
+          <button class="btn-outline btn-sm" data-sus="${p.id}">SUS</button>
+          <button class="btn-ghost btn-sm !text-rose-600" data-quitar="${p.id}" aria-label="${t('Eliminar')} ${esc(p.id)}">${icon('trash', 'w-4 h-4')}</button>
+        </div></td></tr>`;
+    }).join('') : `<tr><td colspan="6" class="py-10 text-center text-slate-500">${t('Aún no hay sesiones. Registra a la primera persona con el formulario.')}</td></tr>`;
+  }
+  $('#tb-part').addEventListener('click', async (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('button');
+    if (!b) return;
+    const d = leer();
+    if (b.dataset.continuar) {
+      const p = participante(d, b.dataset.continuar)!;
+      const i = d.tareas.findIndex((x) => !p.resultados[x.id]);
+      actualizar((dd) => { dd.sesion = { participante: p.id, tarea: Math.max(0, i), inicio: null, acumulado: 0, pausado: false, fase: 'tarea' }; });
+      location.href = d.tareas[Math.max(0, i)].inicio;
+    }
+    if (b.dataset.sam) {
+      const f = b.dataset.f as Flujo;
+      const r = await abrirSAM({ participante: b.dataset.sam, flujo: f, nombreFlujo: d.flujos[f] });
+      if (r) { actualizar((dd) => { participante(dd, b.dataset.sam!)!.sam[f] = r; }); toast(t('Respuesta SAM guardada')); pintarTodo(); }
+    }
+    if (b.dataset.sus) {
+      const r = await abrirSUS({ participante: b.dataset.sus });
+      if (r) { actualizar((dd) => { participante(dd, b.dataset.sus!)!.sus = r; }); pintarTodo(); }
+    }
+    if (b.dataset.quitar) {
+      if (!(await confirmar({ titulo: t('Eliminar participante'), mensaje: t('Se borrarán sus tiempos, respuestas SAM y SUS y sus notas. Esta acción no se puede deshacer.'), boton: t('Sí, eliminar'), peligro: true }))) return;
+      actualizar((dd) => { dd.participantes = dd.participantes.filter((p) => p.id !== b.dataset.quitar); if (dd.sesion?.participante === b.dataset.quitar) dd.sesion = null; });
+      pintarTodo();
+    }
+  });
+
+  // ---------------------------------------------------------------- métricas
+  function pintarMetricas(d: Datos) {
+    const r = resumen(d);
+    const tiempos = r.tareas.map((x) => x.tiempo).filter((x): x is number => x !== null);
+    const kpi = (titulo: string, valor: string, ic: string, cls: string, nota = '') =>
+      `<div class="card p-5"><div class="flex items-center gap-4"><span class="flex h-12 w-12 items-center justify-center rounded-2xl ${cls}">${icon(ic, 'w-6 h-6')}</span>
+        <div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">${t(titulo)}</p><p class="text-2xl font-extrabold text-navy-900 dark:text-white">${valor}</p>${nota}</div></div></div>`;
+    const susOk = r.susProm !== null && r.susProm > 80;
+    $('#kpis').innerHTML = [
+      kpi('Participantes', String(d.participantes.length), 'users', 'bg-navy-100 text-navy-700 dark:bg-navy-500/20 dark:text-navy-100'),
+      kpi('Tasa de éxito general', pct(r.tasaGeneral), 'checkCircle', 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15'),
+      kpi('Tiempo promedio por tarea', seg(tiempos.length ? tiempos.reduce((a, b) => a + b, 0) / tiempos.length : null), 'timer', 'bg-blue-100 text-blue-600 dark:bg-blue-500/15'),
+      kpi('SUS promedio', r.susProm === null ? '—' : `${redondear(r.susProm)}/100`, 'clipboard', susOk ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15' : 'bg-amber-100 text-amber-600 dark:bg-amber-500/15',
+        r.susProm === null ? '' : `<span class="badge mt-1 !whitespace-normal ${susOk ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">${susOk ? t('Supera la meta de 80') : t('Debajo de la meta de 80')} · ${t(adjetivoSUS(r.susProm))}</span>`),
+    ].join('');
+
+    $('#tabla-tareas').innerHTML = `<thead><tr><th data-i18n>Tarea</th>${d.participantes.map((p) => `<th data-no-traducir>${esc(p.id)}</th>`).join('')}<th>${t('Éxito')}</th><th>${t('Tiempo prom.')}</th><th>${t('Esperado')}</th></tr></thead>
+      <tbody>${r.tareas.map((x) => `<tr>
+        <td><b>${esc(x.t.id)}</b> · ${esc(t(x.t.titulo))}${x.t.flujo ? ` <span class="badge bg-brand-100 text-brand-700">${t('Flujo')} ${x.t.flujo}</span>` : ''}</td>
+        ${d.participantes.map((p) => { const res = p.resultados[x.t.id]; return `<td><button class="rounded-lg px-1 hover:bg-slate-100 dark:hover:bg-white/10" data-editar="${p.id}" data-t="${x.t.id}">${res ? `<span class="badge ${ESTADOS[res.estado].cls}">${icon(ESTADOS[res.estado].ic, 'w-3 h-3')}${res.seg} s</span>` : '<span class="text-slate-400">—</span>'}</button></td>`; }).join('')}
+        <td><b class="${x.tasa !== null && x.tasa < 100 ? 'text-rose-600' : 'text-emerald-600'}">${pct(x.tasa)}</b> <small class="text-slate-500">(${x.exitos}/${x.evaluados})</small></td>
+        <td class="${x.lenta ? 'font-bold text-rose-600' : ''}">${seg(x.tiempo)}${x.lenta ? ` ${icon('alert', 'inline w-4 h-4 -mt-0.5')}` : ''}</td>
+        <td>${x.t.esperado} s</td></tr>`).join('')}
+        <tr class="bg-slate-50 font-bold dark:bg-white/5"><td>${t('Promedio general del flujo')}</td><td colspan="${d.participantes.length}"></td><td>${pct(r.tasaGeneral)}</td><td colspan="2"></td></tr></tbody>`;
+
+    $('#tabla-sus').innerHTML = `<thead><tr><th>${t('Participante')}</th>${SUS_ITEMS.map((_, i) => `<th>${i + 1}</th>`).join('')}<th>${t('Puntaje')}</th><th>${t('Calificación')}</th></tr></thead>
+      <tbody>${r.sus.length ? r.sus.map(({ p, puntaje }) => `<tr><td class="font-bold" data-no-traducir>${esc(p.id)}</td>${p.sus!.map((x) => `<td>${x}</td>`).join('')}<td><b>${puntaje}</b></td><td><span class="badge ${puntaje > 80 ? 'bg-emerald-100 text-emerald-700' : puntaje >= 68 ? 'bg-amber-100 text-amber-700' : 'bg-rose-100 text-rose-700'}">${t(adjetivoSUS(puntaje))}</span></td></tr>`).join('')
+        + `<tr class="bg-slate-50 font-bold dark:bg-white/5"><td>${t('Promedio global')}</td><td colspan="10"></td><td>${redondear(r.susProm)}</td><td>${r.susProm! > 80 ? '✓ > 80' : '✗ ≤ 80'}</td></tr>`
+        : `<tr><td colspan="13" class="py-8 text-center text-slate-500">${t('Todavía no hay cuestionarios SUS respondidos.')}</td></tr>`}</tbody>`;
+
+    const brechas: string[] = [];
+    for (const x of r.tareas) {
+      if (x.tasa !== null && x.tasa < 100) brechas.push(t(`${x.t.id} (${x.t.titulo}): solo ${redondear(x.tasa)} % la logró sin ayuda. Revisa en la bitácora dónde se bloquearon y simplifica ese paso.`));
+      if (x.lenta) brechas.push(t(`${x.t.id} (${x.t.titulo}): el tiempo promedio (${redondear(x.tiempo)} s) supera lo esperado (${x.t.esperado} s). Reduce pasos o aclara los textos de esa pantalla.`));
+    }
+    if (r.susProm !== null && r.susProm <= 80) brechas.push(t(`El SUS promedio es ${redondear(r.susProm)}: no supera 80. Prioriza los hallazgos de severidad 3 y 4 de la bitácora y vuelve a medir.`));
+    if (r.critico && r.critico.n) brechas.push(t(`El flujo ${r.critico.flujo} (${r.critico.nombre}) tiene las emociones más desfavorables en la escala SAM.`));
+    $('#brechas').innerHTML = brechas.length
+      ? brechas.map((b) => `<li class="flex gap-2 rounded-xl bg-amber-50 px-3 py-2 text-amber-900 dark:bg-amber-500/10 dark:text-amber-100">${icon('flag', 'w-4 h-4 mt-0.5 shrink-0')}<span>${esc(b)}</span></li>`).join('')
+      : `<li class="text-slate-500">${d.participantes.length ? t('Sin brechas: todas las tareas al 100 %, en tiempo y con SUS mayor a 80.') : t('Las brechas aparecerán aquí cuando registres las primeras sesiones.')}</li>`;
+  }
+  $('#tabla-tareas').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-editar]');
+    if (b) editarCelda(b.dataset.editar!, b.dataset.t!);
+  });
+  function editarCelda(pid: string, tid: string) {
+    const d = leer();
+    const actual = participante(d, pid)!.resultados[tid];
+    const dlg = document.createElement('dialog');
+    dlg.className = 'modal !w-[min(380px,calc(100vw-2rem))]';
+    dlg.innerHTML = `<form method="dialog"><div class="modal-head"><h3 class="card-title">${esc(pid)} · ${esc(tid)}</h3></div>
+      <div class="modal-body space-y-3">
+        <div><label class="label" for="ed-estado">${t('Resultado')}</label><select id="ed-estado" class="input"><option value="">${t('Sin registrar')}</option>${(Object.keys(ESTADOS) as Estado[]).map((k) => `<option value="${k}" ${actual?.estado === k ? 'selected' : ''}>${t(ESTADOS[k].txt)}</option>`).join('')}</select></div>
+        <div><label class="label" for="ed-seg">${t('Segundos')}</label><input id="ed-seg" type="number" min="0" max="3600" class="input" value="${actual?.seg ?? ''}"></div>
+      </div><div class="modal-foot"><button value="no" class="btn-outline">${t('Cancelar')}</button><button value="si" class="btn-primary">${t('Guardar')}</button></div></form>`;
+    document.body.append(dlg);
+    dlg.addEventListener('close', () => {
+      if (dlg.returnValue === 'si') {
+        const est = ($('#ed-estado', dlg) as HTMLSelectElement).value as Estado | '';
+        const s = Number(($('#ed-seg', dlg) as HTMLInputElement).value) || 0;
+        actualizar((dd) => { const p = participante(dd, pid)!; if (est) p.resultados[tid] = { estado: est, seg: s }; else delete p.resultados[tid]; });
+        pintarTodo();
+      }
+      dlg.remove();
+    });
+    dlg.showModal();
+  }
+
+  // ---------------------------------------------------------------- SAM
+  function pintarSAM(d: Datos) {
+    const r = resumen(d);
+    const barra = (etq: string, v: number | null, malo: 'bajo' | 'alto') => {
+      const w = v === null ? 0 : ((v - 1) / 8) * 100;
+      const mal = v !== null && (malo === 'bajo' ? v < 5 : v > 5);
+      return `<div><div class="flex justify-between text-xs font-semibold"><span>${t(etq)}</span><span>${v === null ? '—' : redondear(v)}</span></div>
+        <div class="mt-1 h-2.5 rounded-full bg-slate-100 dark:bg-white/10"><div class="h-2.5 rounded-full ${mal ? 'bg-rose-500' : 'bg-emerald-500'}" style="width:${w}%"></div></div></div>`;
+    };
+    $('#sam-resumen').innerHTML = r.sam.map((s) => {
+      const critico = r.critico?.flujo === s.flujo && s.n > 0 && r.sam.filter((x) => x.n).length > 1;
+      return `<div class="rounded-2xl border-2 p-4 ${critico ? 'border-rose-400 bg-rose-50/50 dark:bg-rose-500/5' : 'border-slate-200 dark:border-white/10'}">
+        <p class="flex items-center justify-between gap-2"><b class="text-navy-900 dark:text-white">${t('Flujo')} ${s.flujo} · ${esc(t(s.nombre))}</b>${critico ? `<span class="badge bg-rose-100 text-rose-700">${icon('alert', 'w-3 h-3')}${t('Punto crítico')}</span>` : ''}</p>
+        <p class="mb-3 text-xs text-slate-500">${t(`${s.n} evaluaciones`)}</p>
+        <div class="space-y-2">${barra('Valencia (agrado)', s.v, 'bajo')}${barra('Activación (tensión)', s.a, 'alto')}${barra('Dominio (control)', s.d, 'bajo')}</div></div>`;
+    }).join('');
+    const filas = d.participantes.flatMap((p) => (['A', 'B'] as Flujo[]).filter((f) => p.sam[f]).map((f) => ({ p, f, s: p.sam[f]! })));
+    $('#tabla-sam').innerHTML = `<thead><tr><th>${t('Participante')}</th><th>${t('Flujo')}</th><th>${t('Valencia')}</th><th>${t('Activación')}</th><th>${t('Dominio')}</th></tr></thead><tbody>${filas.length
+      ? filas.map(({ p, f, s }) => `<tr><td class="font-bold" data-no-traducir>${esc(p.id)}</td><td>${f} · ${esc(t(d.flujos[f]))}</td><td class="${s.v < 5 ? 'font-bold text-rose-600' : ''}">${s.v}</td><td class="${s.a > 5 ? 'font-bold text-rose-600' : ''}">${s.a}</td><td class="${s.d < 5 ? 'font-bold text-rose-600' : ''}">${s.d}</td></tr>`).join('')
+      : `<tr><td colspan="5" class="py-8 text-center text-slate-500">${t('Aún no hay respuestas SAM. Se piden solas al terminar cada flujo crítico.')}</td></tr>`}</tbody>`;
+  }
+
+  // ---------------------------------------------------------------- bitácora
+  const fn = $<HTMLFormElement>('#form-nota');
+  function pintarBitacora(d: Datos) {
+    ($('#n-part') as HTMLSelectElement).innerHTML = d.participantes.map((p) => `<option value="${p.id}">${esc(p.id)}</option>`).join('');
+    ($('#n-tarea') as HTMLSelectElement).innerHTML = d.tareas.map((x) => `<option>${esc(x.id)}</option>`).join('') + `<option value="-">${t('General')}</option>`;
+    const sev = ['', 'Cosmética', 'Menor', 'Mayor', 'Catastrófica'];
+    $('#bitacora').innerHTML = d.participantes.length ? d.participantes.map((p) => `
+      <div class="card overflow-hidden">
+        <div class="flex items-center gap-3 border-b border-slate-100 px-5 py-3 dark:border-white/10"><b data-no-traducir>${esc(p.id)} · ${esc(p.alias)}</b><span class="text-xs text-slate-500">${t(`${p.notas.length} hallazgos`)}</span></div>
+        ${p.notas.length ? `<ul class="divide-y divide-slate-100 dark:divide-white/5">${p.notas.map((n) => `
+          <li class="grid gap-3 px-5 py-4 lg:grid-cols-[1fr_1fr]">
+            <div><p class="flex flex-wrap items-center gap-2 text-xs"><span class="badge bg-slate-100 text-slate-700 dark:bg-white/10 dark:text-slate-200">${esc(n.tarea)}</span><span class="badge ${n.severidad >= 3 ? 'bg-rose-100 text-rose-700' : 'bg-amber-100 text-amber-700'}">${t(n.tipo[0].toUpperCase() + n.tipo.slice(1))} · ${t(sev[n.severidad])}</span><span class="text-slate-500">${n.seg} s · ${esc(n.pagina)}</span></p>
+              <p class="mt-1.5 text-sm italic text-navy-900 dark:text-slate-100" data-no-traducir>«${esc(n.texto)}»</p></div>
+            <div class="flex items-start gap-2">
+              <textarea class="input flex-1 text-sm" rows="2" placeholder="${t('Mejora aplicada en AylluPlay')}" data-mejora="${p.id}|${n.id}" data-no-traducir>${esc(n.mejora)}</textarea>
+              <label class="flex flex-col items-center gap-1 text-[11px] font-semibold"><input type="checkbox" class="h-5 w-5 accent-emerald-600" data-aplicada="${p.id}|${n.id}" ${n.aplicada ? 'checked' : ''}>${t('Aplicada')}</label>
+              <button class="btn-ghost !p-1.5 !text-rose-600" data-borrar-nota="${p.id}|${n.id}" aria-label="${t('Eliminar')}">${icon('trash', 'w-4 h-4')}</button>
+            </div></li>`).join('')}</ul>` : `<p class="px-5 py-6 text-sm text-slate-500">${t('Sin hallazgos anotados.')}</p>`}
+      </div>`).join('') : `<div class="card p-8 text-center text-slate-500">${t('La bitácora se llena con las notas que tomes durante las sesiones.')}</div>`;
+  }
+  fn.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const pid = (fn.elements.namedItem("participante") as HTMLSelectElement).value, texto = (fn.texto as HTMLInputElement).value.trim();
+    if (!pid) return toast(t('Primero registra a un participante en la pestaña Sesiones'), 'error');
+    if (!texto) return toast(t('Escribe la observación antes de agregarla'), 'error');
+    actualizar((d) => participante(d, pid)!.notas.push({ id: uid(), tarea: (fn.tarea as HTMLSelectElement).value, tipo: (fn.tipo as HTMLSelectElement).value as any, severidad: 2, texto, pagina: '—', seg: 0, mejora: '', aplicada: false }));
+    (fn.texto as HTMLInputElement).value = '';
+    pintarTodo();
+  });
+  $('#bitacora').addEventListener('change', (e) => {
+    const el = e.target as HTMLInputElement;
+    const ref = el.dataset.mejora ?? el.dataset.aplicada;
+    if (!ref) return;
+    const [pid, nid] = ref.split('|');
+    actualizar((d) => { const n = participante(d, pid)!.notas.find((x) => x.id === nid)!; if (el.dataset.mejora !== undefined) n.mejora = el.value; else n.aplicada = el.checked; });
+    toast(t('Bitácora actualizada'), 'ok', false);
+  });
+  $('#bitacora').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-borrar-nota]');
+    if (!b) return;
+    const [pid, nid] = b.dataset.borrarNota!.split('|');
+    actualizar((d) => { const p = participante(d, pid)!; p.notas = p.notas.filter((x) => x.id !== nid); });
+    pintarTodo();
+  });
+
+  // ---------------------------------------------------------------- datos
+  $('#btn-csv-met').addEventListener('click', () => { exportarMetricas(leer()); toast(t('Hoja de métricas descargada')); });
+  $('#btn-csv-sam').addEventListener('click', () => { exportarSAM(leer()); toast(t('Registro SAM descargado')); });
+  $('#btn-csv-bit').addEventListener('click', () => { exportarBitacora(leer()); toast(t('Bitácora descargada')); });
+  $('#btn-json').addEventListener('click', () => { exportarJSON(leer()); toast(t('Copia de seguridad descargada')); });
+  $<HTMLInputElement>('#in-json').addEventListener('change', async (e) => {
+    const f = (e.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    try {
+      const d = JSON.parse(await f.text());
+      if (!Array.isArray(d.tareas) || !Array.isArray(d.participantes)) throw new Error();
+      guardar({ ...d, sesion: null });
+      pintarTodo();
+      toast(t('Datos importados'));
+    } catch { toast(t('Ese archivo no es una copia de seguridad de las pruebas. Elige el .json que descargaste desde aquí.'), 'error'); }
+  });
+  $('#btn-borrar').addEventListener('click', async () => {
+    if (!(await confirmar({ titulo: t('Borrar todas las pruebas'), mensaje: t('Se eliminarán participantes, tiempos, SAM, SUS y bitácora de este navegador. Descarga antes una copia de seguridad.'), boton: t('Sí, borrar todo'), peligro: true }))) return;
+    localStorage.removeItem('ap_ux');
+    pintarTodo();
+    toast(t('Datos de pruebas borrados'), 'cancel');
+  });
+
+  function pintarTodo() {
+    const d = leer();
+    pintarGuion(d); pintarSesiones(d); pintarMetricas(d); pintarSAM(d); pintarBitacora(d);
+  }
+  // al volver con la sesión terminada, se cierra el panel flotante
+  if (leer().sesion?.fase === 'fin') actualizar((d) => { d.sesion = null; });
+  pintarTodo();
+  window.addEventListener('ux-cambio', () => { pintarSesiones(leer()); pintarMetricas(leer()); pintarSAM(leer()); });
+  const h = location.hash.slice(1);
+  if (['guion', 'sesiones', 'resultados', 'sam', 'bitacora'].includes(h)) verTab(h);
+</script>

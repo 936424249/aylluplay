@@ -1,3 +1,4 @@
+import { respuestaLocalizada } from '../services/traduccion.js';
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
@@ -16,7 +17,7 @@ r.get('/', async (req, res) => {
   if (evento_id) { where.push('m.evento_id = ?'); params.push(evento_id); }
   if (desde) { where.push('m.fecha >= ?'); params.push(desde); }
   if (hasta) { where.push('m.fecha <= ?'); params.push(hasta); }
-  res.json(await query(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY m.fecha, m.hora`, params));
+  return respuestaLocalizada(req, res, await query(`${SELECT} WHERE ${where.join(' AND ')} ORDER BY m.fecha, m.hora`, params), 'partidos');
 });
 
 // Tabla de posiciones calculada a partir de los partidos jugados
@@ -41,7 +42,7 @@ r.get('/tabla', async (req, res) => {
   const [{ total, jugados }] = await query('SELECT COUNT(*) total, COALESCE(SUM(jugado),0) jugados FROM partidos WHERE evento_id = ?', [evento_id]);
   const goles = await query(
     'SELECT jornada, SUM(goles_local + goles_visitante) goles FROM partidos WHERE evento_id = ? AND jugado = 1 GROUP BY jornada ORDER BY jornada', [evento_id]);
-  res.json({ tabla, total: Number(total), jugados: Number(jugados), golesPorJornada: goles.map((g) => ({ jornada: g.jornada, goles: Number(g.goles) })) });
+  return respuestaLocalizada(req, res, { tabla, total: Number(total), jugados: Number(jugados), golesPorJornada: goles.map((g) => ({ jornada: g.jornada, goles: Number(g.goles) })) }, 'tabla');
 });
 
 async function validarEquipos(d) {

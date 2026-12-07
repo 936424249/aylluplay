@@ -13,5 +13,7 @@
     var rol = '';
     try { rol = (JSON.parse(localStorage.getItem('ap_usuario') || 'null') || {}).rol || ''; } catch (e) {}
     document.documentElement.classList.toggle('modo-facil', modo ? modo === 'facil' : rol !== 'admin');
+    // Reducir movimiento (ver lib/movimiento.ts)
+    document.documentElement.classList.toggle('reducir-movimiento', localStorage.getItem('ap_reducir_mov') === '1');
   })();
 </script>

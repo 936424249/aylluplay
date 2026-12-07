@@ -199,6 +199,7 @@ const estilo: Record<Estado, { borde: string; fondo: string; texto: string }> = 
 </AppLayout>
 
 <script>
+  import { contenido } from '../lib/contenido';
   import { api } from '../lib/api';
   import { icon } from '../lib/icons';
   import { feedback, FIRMAS, type Estado } from '../lib/feedback';
@@ -311,7 +312,7 @@ const estilo: Record<Estado, { borde: string; fondo: string; texto: string }> = 
   $('#acc-progreso').addEventListener('click', (ev) => ocupado(ev.currentTarget as HTMLButtonElement, async () => {
     const [eventos] = await Promise.all([api<Evento[]>('/eventos').catch(() => [] as Evento[]), progresoSimulado(2500, 'Cargando eventos desde el servidor…')]);
     mostrarEstado('espera', `Carga terminada: ${eventos.length} eventos.`);
-    $('#lista-cargada').innerHTML = eventos.slice(0, 8).map((e) => `<li class="card p-3 text-sm"><b class="block truncate">${esc(e.nombre)}</b><span class="text-xs text-slate-500">${esc(rangoFechas(e.fecha_inicio, e.fecha_fin))}</span></li>`).join('');
+    $('#lista-cargada').innerHTML = eventos.slice(0, 8).map((e) => `<li class="card p-3 text-sm"><b class="block truncate">${esc(contenido(e.nombre))}</b><span class="text-xs text-slate-500">${esc(rangoFechas(e.fecha_inicio, e.fecha_fin))}</span></li>`).join('');
   }));
 
   // ---------------- 3. Prueba a ciegas ----------------

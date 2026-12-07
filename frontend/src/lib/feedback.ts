@@ -117,6 +117,12 @@ export const feedback = {
     tono(392, 0, 0.35, 'triangle', 0.5, 261.63);
     vibrar(FIRMAS.cancelacion.haptico);
   },
+  /** Aviso neutro de dos notas iguales (La4-La4): "atención, necesito que decidas" (conflictos y sugerencias) */
+  aviso() {
+    tono(440, 0, 0.09, 'sine', 0.8);
+    tono(440, 0.16, 0.09, 'sine', 0.8);
+    vibrar([60, 80, 60]);
+  },
   tic() {
     tono(1046.5, 0, 0.03, 'triangle', 0.25);
     vibrar(FIRMAS.progreso.haptico);
@@ -150,4 +156,4 @@ export function iniciarSonidoBotones() {
     if (!el || (el as HTMLButtonElement).disabled || el.getAttribute('aria-disabled') === 'true' || el.dataset.sinSonido !== undefined) return;
     feedback.tap();
   }, true);
-}
+};

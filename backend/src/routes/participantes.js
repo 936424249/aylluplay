@@ -1,3 +1,4 @@
+import { respuestaLocalizada } from '../services/traduccion.js';
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
@@ -31,7 +32,7 @@ r.get('/', async (req, res) => {
   const enmascarar = (v) => '•'.repeat(Math.max(0, v.length - 3)) + v.slice(-3);
   const data = req.user.rol === 'admin' ? filas : filas.map((f) =>
     f.registrado_por === req.user.id ? f : { ...f, dni: enmascarar(f.dni), telefono: enmascarar(f.telefono) });
-  res.json({ data, total, page, limit, paginas: Math.max(1, Math.ceil(total / limit)) });
+  return respuestaLocalizada(req, res, { data, total, page, limit, paginas: Math.max(1, Math.ceil(total / limit)) }, 'participantes');
 });
 
 r.get('/resumen', async (req, res) => {

@@ -1,0 +1,1122 @@
+---
+// =====================================================================
+//  Actividad práctica 16 · Formulario accesible con cambio automático
+//  de entrada (Voz ⇄ Teclado/táctil) y manejo de errores
+//
+//  Tarea: inscribir a un participante en un evento de AylluPlay.
+//  - Dos caminos independientes: dictar por voz (Web Speech API) o
+//    escribir / hacer clic (teclado, mouse o pantalla táctil).
+//  - Degradación grácil: si la voz falla (permiso, micrófono, red,
+//    ruido) se activa el teclado sin borrar nada (borrador guardado).
+//  - Respuesta multisensorial: visual + sonido + vibración (+ voz opcional).
+//  - Conflictos voz vs. clic: tarjeta emergente para confirmar en 1 paso.
+// =====================================================================
+import Icon from './Icon.astro';
+import PreferenciasFeedback from './PreferenciasFeedback.astro';
+import { CATEGORIAS } from '../lib/config';
+
+const ejemplos = [
+  ['nombre Luis Alberto', 'Llena Nombres'],
+  ['apellidos Quispe Valdez', 'Llena Apellidos'],
+  ['DNI 7 3 2 6 4 5 1 8', 'Llena el DNI (dígito por dígito o de corrido)'],
+  ['celular 987 654 321', 'Llena el celular'],
+  ['categoría jugador', 'Marca la categoría'],
+  ['equipo Halcones / sin equipo', 'Elige el equipo'],
+  ['evento campeonato', 'Elige el evento'],
+  ['siguiente · anterior · borrar', 'Moverse y corregir'],
+  ['registrar', 'Envía la inscripción'],
+  ['teclado', 'Cambia a teclado'],
+];
+---
+<div id="fm" class="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_400px]">
+  <!-- ===================== FORMULARIO ===================== -->
+  <section class="card overflow-hidden" aria-labelledby="fm-titulo">
+    <!-- Selector de modalidad (dos caminos para la misma tarea) -->
+    <div class="flex flex-wrap items-center gap-3 border-b border-slate-100 px-6 py-4 dark:border-white/10">
+      <h2 id="fm-titulo" class="card-title flex-1"><Icon name="userPlus" class="w-5 h-5 text-brand-500" />Inscripción de participante</h2>
+      <div class="inline-flex rounded-2xl border border-slate-200 bg-slate-50 p-1 dark:border-white/10 dark:bg-white/5" role="group" aria-label="Forma de ingresar los datos">
+        <button type="button" id="fm-btn-voz" class="fm-modo flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-bold" aria-pressed="false" aria-keyshortcuts="Alt+V" title="Dictar por voz (Alt + V)"><Icon name="mic" class="w-5 h-5" />Voz</button>
+        <button type="button" id="fm-btn-teclado" class="fm-modo flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-bold" aria-pressed="true" aria-keyshortcuts="Alt+K" title="Escribir o tocar (Alt + K)"><Icon name="keyboard" class="w-5 h-5" />Teclado / táctil</button>
+      </div>
+    </div>
+
+    <!-- Estado de la modalidad: icono + texto (no solo color) -->
+    <div id="fm-estado" class="flex items-center gap-3 px-6 py-3 text-sm" role="status" aria-live="polite">
+      <span id="fm-estado-ic" class="flex h-9 w-9 items-center justify-center rounded-full"></span>
+      <div class="min-w-0 flex-1">
+        <p id="fm-estado-txt" class="font-bold"></p>
+        <p id="fm-interim" class="truncate text-slate-500 italic dark:text-slate-400"></p>
+      </div>
+      <span id="fm-campo-activo" class="badge bg-navy-50 text-navy-700 dark:bg-white/10 dark:text-slate-200"></span>
+    </div>
+
+    <!-- Aviso de degradación (cambio automático) -->
+    <div id="fm-aviso" class="mx-6 mb-2 hidden rounded-2xl border-l-8 p-4" role="alert">
+      <div class="flex gap-3">
+        <span id="fm-aviso-ic" class="mt-0.5 shrink-0"></span>
+        <div class="flex-1">
+          <p id="fm-aviso-titulo" class="font-extrabold"></p>
+          <p id="fm-aviso-texto" class="mt-0.5 text-sm"></p>
+          <p id="fm-aviso-datos" class="mt-1 text-xs font-semibold"></p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            <button type="button" id="fm-aviso-reintentar" class="btn-outline btn-sm hidden"><Icon name="mic" class="w-4 h-4" />Reintentar voz</button>
+            <button type="button" id="fm-aviso-cerrar" class="btn-ghost btn-sm"><Icon name="x" class="w-4 h-4" />Entendido</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Lo último que se escuchó (nunca se pierde lo dictado) -->
+    <div id="fm-escuchado" class="mx-6 mb-2 hidden rounded-xl bg-amber-50 p-3 text-sm dark:bg-amber-500/10">
+            <p class="flex flex-wrap items-center gap-2"><Icon name="waves" class="w-4 h-4 text-amber-600" /><b>Lo último que escuché:</b> <span data-no-traducir>«<span id="fm-escuchado-txt"></span>»</span></p>
+      <div class="mt-2 flex flex-wrap gap-2">
+        <button type="button" id="fm-escuchado-usar" class="btn-outline btn-sm"><Icon name="check" class="w-4 h-4" /><span>Usar en el campo</span></button>
+        <button type="button" id="fm-escuchado-descartar" class="btn-ghost btn-sm">Descartar</button>
+      </div>
+    </div>
+
+    <form id="fm-form" class="px-6 pt-2 pb-6" novalidate>
+      <div class="grid gap-x-5 gap-y-1 sm:grid-cols-2">
+        <div class="fm-campo sm:col-span-2" data-campo="evento_id">
+          <label for="fm-evento" class="label req">Evento <span class="fm-origen" data-origen="evento_id"></span></label>
+          <div class="flex gap-2">
+            <select id="fm-evento" name="evento_id" class="input" aria-describedby="fm-err-evento"><option value="">Cargando eventos…</option></select>
+            <button type="button" class="fm-dictar btn-outline !px-3" data-dictar="evento_id" aria-label="Dictar el evento"><Icon name="mic" class="w-4 h-4" /></button>
+          </div>
+          <p id="fm-err-evento" class="field-error" data-error="evento_id"></p>
+        </div>
+
+        <div class="fm-campo" data-campo="nombres">
+          <label for="fm-nombres" class="label req">Nombres <span class="fm-origen" data-origen="nombres"></span></label>
+          <div class="flex gap-2">
+            <input id="fm-nombres" name="nombres" class="input" data-filtro="letras" maxlength="60" autocomplete="given-name" aria-describedby="fm-err-nombres" />
+            <button type="button" class="fm-dictar btn-outline !px-3" data-dictar="nombres" aria-label="Dictar los nombres"><Icon name="mic" class="w-4 h-4" /></button>
+          </div>
+          <p id="fm-err-nombres" class="field-error" data-error="nombres"></p>
+        </div>
+
+        <div class="fm-campo" data-campo="apellidos">
+          <label for="fm-apellidos" class="label req">Apellidos <span class="fm-origen" data-origen="apellidos"></span></label>
+          <div class="flex gap-2">
+            <input id="fm-apellidos" name="apellidos" class="input" data-filtro="letras" maxlength="60" autocomplete="family-name" aria-describedby="fm-err-apellidos" />
+            <button type="button" class="fm-dictar btn-outline !px-3" data-dictar="apellidos" aria-label="Dictar los apellidos"><Icon name="mic" class="w-4 h-4" /></button>
+          </div>
+          <p id="fm-err-apellidos" class="field-error" data-error="apellidos"></p>
+        </div>
+
+        <div class="fm-campo" data-campo="dni">
+          <label for="fm-dni" class="label req">DNI <span class="fm-origen" data-origen="dni"></span></label>
+          <div class="flex gap-2">
+            <input id="fm-dni" name="dni" class="input" data-filtro="digitos" inputmode="numeric" maxlength="8" placeholder="8 dígitos" aria-describedby="fm-err-dni" />
+            <button type="button" class="fm-dictar btn-outline !px-3" data-dictar="dni" aria-label="Dictar el DNI"><Icon name="mic" class="w-4 h-4" /></button>
+          </div>
+          <p id="fm-err-dni" class="field-error" data-error="dni"></p>
+        </div>
+
+        <div class="fm-campo" data-campo="telefono">
+          <label for="fm-telefono" class="label req">Celular (WhatsApp) <span class="fm-origen" data-origen="telefono"></span></label>
+          <div class="flex gap-2">
+            <input id="fm-telefono" name="telefono" class="input" data-filtro="digitos" inputmode="numeric" maxlength="9" placeholder="9XXXXXXXX" autocomplete="tel-national" aria-describedby="fm-err-telefono" />
+            <button type="button" class="fm-dictar btn-outline !px-3" data-dictar="telefono" aria-label="Dictar el celular"><Icon name="mic" class="w-4 h-4" /></button>
+          </div>
+          <p id="fm-err-telefono" class="field-error" data-error="telefono"></p>
+        </div>
+
+        <div class="fm-campo sm:col-span-2" data-campo="equipo_id">
+          <label for="fm-equipo" class="label">Equipo <span class="fm-origen" data-origen="equipo_id"></span></label>
+          <div class="flex gap-2">
+            <select id="fm-equipo" name="equipo_id" class="input"><option value="">— Primero elige un evento —</option></select>
+            <button type="button" class="fm-dictar btn-outline !px-3" data-dictar="equipo_id" aria-label="Dictar el equipo"><Icon name="mic" class="w-4 h-4" /></button>
+          </div>
+          <p class="field-error" data-error="equipo_id"></p>
+        </div>
+
+        <fieldset class="fm-campo sm:col-span-2" data-campo="categoria">
+          <legend class="label req">Categoría <span class="fm-origen" data-origen="categoria"></span></legend>
+          <input type="hidden" name="categoria" id="fm-categoria" />
+          <div class="flex flex-wrap gap-2" role="radiogroup" aria-label="Categoría" aria-describedby="fm-err-categoria">
+            {Object.entries(CATEGORIAS).map(([k, c]) => (
+              <label class="fm-chip relative flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border-2 border-slate-200 bg-white px-4 text-sm font-semibold transition hover:border-navy-400 has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 has-[:checked]:text-brand-700 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand-500 dark:border-white/15 dark:bg-white/5 dark:has-[:checked]:bg-brand-500/15 dark:has-[:checked]:text-brand-300">
+                <input type="radio" name="cat-opcion" value={k} class="sr-only" />
+                <span class="fm-chip-check hidden"><Icon name="checkCircle" class="w-4 h-4" /></span>{c.label}
+              </label>
+            ))}
+            <button type="button" class="fm-dictar btn-outline !px-3" data-dictar="categoria" aria-label="Dictar la categoría"><Icon name="mic" class="w-4 h-4" /></button>
+          </div>
+          <p id="fm-err-categoria" class="field-error" data-error="categoria"></p>
+        </fieldset>
+      </div>
+
+      <p class="mt-2 flex items-center gap-1.5 text-xs text-slate-500 dark:text-slate-400"><Icon name="save" class="w-3.5 h-3.5" /><span id="fm-borrador-txt">Tus datos se guardan solos mientras completas el formulario.</span></p>
+
+      <div class="mt-5 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-5 dark:border-white/10">
+        <button type="button" id="fm-limpiar" class="btn-outline"><Icon name="trash" class="w-4 h-4" />Limpiar</button>
+        <button type="submit" id="fm-enviar" class="btn-primary"><Icon name="send" class="w-4 h-4" />Registrar inscripción</button>
+      </div>
+    </form>
+
+    <div id="fm-ok" class="hidden px-6 py-10 text-center" tabindex="-1">
+      <span class="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-500 text-white shadow-lg shadow-emerald-500/30"><Icon name="check" class="w-10 h-10" /></span>
+      <h3 class="mt-5 text-2xl font-extrabold text-navy-900 dark:text-white">¡Inscripción registrada!</h3>
+      <p id="fm-ok-texto" class="mt-2 text-slate-600 dark:text-slate-300"></p>
+      <button type="button" id="fm-otro" class="btn-primary mt-6"><Icon name="plus" class="w-4 h-4" />Inscribir a otra persona</button>
+    </div>
+  </section>
+
+  <!-- ===================== PANEL LATERAL ===================== -->
+  <aside class="space-y-6">
+    <section class="card p-5">
+      <h2 class="card-title mb-3"><Icon name="sliders" class="w-5 h-5 text-brand-500" />Estado de la entrada</h2>
+      <dl class="space-y-2 text-sm">
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Reconocimiento de voz</dt><dd id="st-soporte" class="font-semibold">—</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Permiso del micrófono</dt><dd id="st-permiso" class="font-semibold">—</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Conexión</dt><dd id="st-red" class="font-semibold">—</dd></div>
+        <div class="flex justify-between gap-3"><dt class="text-slate-500">Confianza de lo último dictado</dt><dd id="st-confianza" class="font-semibold">—</dd></div>
+      </dl>
+      <div class="mt-4">
+        <div class="flex justify-between text-xs font-semibold text-slate-500"><span>Nivel de ruido</span><span id="st-ruido-txt">Micrófono apagado</span></div>
+        <div class="mt-1 h-2.5 rounded-full bg-slate-100 dark:bg-white/10" role="meter" aria-label="Nivel de ruido del ambiente" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="st-ruido">
+          <div id="st-ruido-barra" class="h-2.5 rounded-full bg-emerald-500 transition-all" style="width:0%"></div>
+        </div>
+      </div>
+      <hr class="my-4 border-slate-100 dark:border-white/10" />
+      <label class="flex cursor-pointer items-center gap-4">
+        <span class="text-brand-500"><Icon name="hand" /></span>
+        <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white">Tengo las manos ocupadas</b><span class="text-xs text-slate-500 dark:text-slate-400">Activa la voz y lee en voz alta cada confirmación.</span></span>
+        <input type="checkbox" id="fm-manos" class="peer sr-only" /><span class="switch"></span>
+      </label>
+      <label class="mt-4 flex cursor-pointer items-center gap-4">
+        <span class="text-brand-500"><Icon name="message" /></span>
+        <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white">Leer confirmaciones en voz alta</b><span class="text-xs text-slate-500 dark:text-slate-400">Síntesis de voz del navegador.</span></span>
+        <input type="checkbox" id="fm-leer" class="peer sr-only" /><span class="switch"></span>
+      </label>
+      <details class="mt-4 text-sm">
+        <summary class="cursor-pointer font-semibold text-navy-800 dark:text-slate-200">Sonido y vibración</summary>
+        <div class="mt-3"><PreferenciasFeedback /></div>
+      </details>
+    </section>
+
+    <section class="card p-5">
+      <h2 class="card-title mb-3"><Icon name="mic" class="w-5 h-5 text-brand-500" />Qué puedo decir</h2>
+      <ul class="space-y-1.5 text-sm">
+        {ejemplos.map(([frase, efecto]) => (
+          <li class="flex gap-2"><code class="shrink-0 rounded bg-slate-100 px-1.5 py-0.5 text-xs dark:bg-white/10">«{frase}»</code><span class="text-slate-500 dark:text-slate-400">{efecto}</span></li>
+        ))}
+      </ul>
+      <p class="hint mt-3"><span>Si no dices el nombre del campo, lo que dictes va al campo activo.</span></p>
+      <p class="hint mt-1"><span>Atajos:</span> <kbd>Alt + V</kbd> <span>voz</span> · <kbd>Alt + K</kbd> <span>teclado</span></p>
+      <p id="fm-aviso-idioma" class="hint mt-1 hidden"><span>El dictado reconoce castellano: di las órdenes en español.</span></p>    </section>
+
+    <section class="card p-5" aria-labelledby="fm-pruebas-titulo">
+      <h2 id="fm-pruebas-titulo" class="card-title mb-1"><Icon name="flag" class="w-5 h-5 text-brand-500" />Panel de pruebas</h2>
+      <p class="mb-3 text-xs text-slate-500 dark:text-slate-400">Simula fallos para el reporte. Usan el mismo código que los errores reales del micrófono.</p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" class="btn-outline btn-sm" data-sim="permiso"><Icon name="lock" class="w-4 h-4" />Permiso denegado</button>
+        <button type="button" class="btn-outline btn-sm" data-sim="sin-microfono"><Icon name="micOff" class="w-4 h-4" />Sin micrófono</button>
+        <button type="button" class="btn-outline btn-sm" data-sim="ruido"><Icon name="waves" class="w-4 h-4" />Mucho ruido</button>
+        <button type="button" class="btn-outline btn-sm" data-sim="sin-conexion"><Icon name="alert" class="w-4 h-4" />Sin internet</button>
+        <button type="button" class="btn-outline btn-sm" data-sim="silencio"><Icon name="clock" class="w-4 h-4" />Silencio</button>
+        <button type="button" class="btn-outline btn-sm" data-sim="ruido-ambiente"><Icon name="megaphone" class="w-4 h-4" />Ruido ambiente</button>
+        <button type="button" class="btn-outline btn-sm" data-sim="sin-soporte"><Icon name="x" class="w-4 h-4" />Navegador sin voz</button>
+        <button type="button" class="btn-outline btn-sm col-span-2" data-sim="conflicto"><Icon name="help" class="w-4 h-4" />Conflicto: dice «jugador» y toca «Delegado»</button>
+      </div>
+      <form id="fm-sim-form" class="mt-3 flex gap-2">
+        <label for="fm-sim-texto" class="sr-only">Frase dictada simulada</label>
+        <input id="fm-sim-texto" class="input !py-2" placeholder="Escribe una frase como si la dictaras" maxlength="80" />
+        <button class="btn-navy btn-sm shrink-0" aria-label="Enviar como voz"><Icon name="mic" class="w-4 h-4" /></button>
+      </form>
+    </section>
+
+    <section class="card p-5">
+      <div class="mb-3 flex items-center gap-2">
+        <h2 class="card-title flex-1"><Icon name="list" class="w-5 h-5 text-brand-500" /><span>Bitácora</span> <span class="text-slate-400">(<span id="fm-n-log">0</span>)</span></h2>        <button type="button" id="fm-log-csv" class="btn-ghost btn-sm" aria-label="Exportar bitácora"><Icon name="sheet" class="w-4 h-4 text-emerald-600" /></button>
+        <button type="button" id="fm-log-borrar" class="btn-ghost btn-sm" aria-label="Borrar bitácora"><Icon name="trash" class="w-4 h-4" /></button>
+      </div>
+      <ol id="fm-log" class="max-h-80 space-y-1.5 overflow-y-auto text-xs" aria-live="off"></ol>
+    </section>
+  </aside>
+</div>
+
+<!-- Tarjeta de aclaración (conflicto voz vs. clic) -->
+<dialog id="fm-conflicto" class="modal !w-[min(460px,calc(100vw-2rem))]" aria-labelledby="fmc-titulo" aria-describedby="fmc-texto">
+  <div class="modal-body">
+    <div class="flex gap-3">
+      <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-600 dark:bg-amber-500/15"><Icon name="help" class="w-6 h-6" /></span>
+      <div>
+        <h3 id="fmc-titulo" class="text-lg font-extrabold text-navy-900 dark:text-white">¿Cuál quisiste elegir?</h3>
+        <p id="fmc-texto" class="mt-1 text-sm text-slate-600 dark:text-slate-300"></p>
+      </div>
+    </div>
+    <div id="fmc-opciones" class="mt-4 grid gap-2"></div>
+    <p class="hint mt-3"><span>Toca una opción o pulsa 1 o 2. También puedes decir «opción uno» u «opción dos». Esc deja el valor anterior.</span></p>  </div>
+</dialog>
+
+<!-- Tarjeta de sugerencia (no bloquea) -->
+<div id="fm-sugerencia" class="fixed right-4 bottom-4 z-[90] hidden w-[min(380px,calc(100vw-2rem))] rounded-2xl border border-navy-100 bg-white p-4 shadow-2xl dark:border-white/10 dark:bg-navy-900" role="status" aria-live="polite">
+  <div class="flex gap-3">
+    <span id="fms-ic" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-500/15"></span>
+    <div class="flex-1">
+      <p id="fms-titulo" class="font-extrabold text-navy-900 dark:text-white"></p>
+      <p id="fms-texto" class="mt-0.5 text-sm text-slate-600 dark:text-slate-300"></p>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button type="button" id="fms-si" class="btn-primary btn-sm"></button>
+        <button type="button" id="fms-no" class="btn-outline btn-sm"></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Región viva para lectores de pantalla -->
+<p id="fm-vivo" class="sr-only" aria-live="assertive" aria-atomic="true"></p>
+
+<style>
+  .fm-destello { animation: fm-destello 0.9s ease-out; }
+  @keyframes fm-destello {
+    0% { box-shadow: 0 0 0 0 rgb(16 185 129 / 0.7); background-color: rgb(209 250 229); }
+    100% { box-shadow: 0 0 0 10px rgb(16 185 129 / 0); }
+  }
+  .fm-activo .label, .fm-activo legend { color: var(--color-brand-600); }
+  .fm-activo .input { border-color: var(--color-brand-400); }
+  .fm-chip:has(:checked) .fm-chip-check { display: inline-flex; }
+  .fm-pulso { animation: fm-pulso 1.4s ease-in-out infinite; }
+  @keyframes fm-pulso { 50% { box-shadow: 0 0 0 8px rgb(249 115 22 / 0); } 0% { box-shadow: 0 0 0 0 rgb(249 115 22 / 0.5); } }
+  @media (prefers-reduced-motion: reduce) { .fm-destello, .fm-pulso { animation: none; } }
+</style>
+
+<script>
+  import { api, sesion, ApiError } from '../lib/api';
+  import { icon } from '../lib/icons';
+  import { CATEGORIAS } from '../lib/config';
+  import { feedback } from '../lib/feedback';
+  import { $, $$, esc, toast, conCarga, descargarCSV, hoyISO, qs } from '../lib/ui';
+  import { Validador, R } from '../lib/validacion';
+  import { llenarEventos } from '../lib/selector';
+  import { REGLA, UMBRALES as U, type ReglaId } from '../lib/reglasCambio';
+  import { t, idioma } from '../lib/i18n';
+
+  // ------------------------------------------------------------------
+  //  Tipos y referencias
+  // ------------------------------------------------------------------
+  type Campo = 'evento_id' | 'nombres' | 'apellidos' | 'dni' | 'telefono' | 'equipo_id' | 'categoria';
+  type Canal = 'voz' | 'teclado' | 'clic';
+  type Modo = 'voz' | 'teclado';
+
+  const CAMPOS: Campo[] = ['evento_id', 'nombres', 'apellidos', 'dni', 'telefono', 'equipo_id', 'categoria'];
+  const ETQ: Record<Campo, string> = { evento_id: 'Evento', nombres: 'Nombres', apellidos: 'Apellidos', dni: 'DNI', telefono: 'Celular', equipo_id: 'Equipo', categoria: 'Categoría' };
+  const TEXTO: Campo[] = ['nombres', 'apellidos', 'dni', 'telefono'];
+  const CANAL_TXT: Record<Canal, string> = { voz: 'por voz', teclado: 'con teclado', clic: 'con clic' };
+
+  const form = $<HTMLFormElement>('#fm-form');
+  const selEvento = $<HTMLSelectElement>('#fm-evento');
+  const selEquipo = $<HTMLSelectElement>('#fm-equipo');
+  const hidCat = $<HTMLInputElement>('#fm-categoria');
+  const radios = $$<HTMLInputElement>('input[name="cat-opcion"]');
+  const admin = sesion.esAdmin();
+
+  const v = new Validador(form, {
+    evento_id: [R.requerido('Selecciona el evento')],
+    nombres: [R.requerido('Ingresa los nombres'), R.min(2), R.soloLetras('El nombre')],
+    apellidos: [R.requerido('Ingresa los apellidos'), R.min(2), R.soloLetras('El apellido')],
+    dni: [R.requerido('Ingresa el DNI'), R.dni()],
+    telefono: [R.requerido('Ingresa el celular'), R.telefono()],
+    categoria: [R.requerido('Selecciona la categoría')],
+  });
+
+  // ------------------------------------------------------------------
+  //  Estado
+  // ------------------------------------------------------------------
+  let modo: Modo = 'teclado';
+  let vozSimulada = false; // la voz viene del panel de pruebas
+  let campoActivo: Campo = 'nombres';
+  let conflictoAbierto: null | { campo: Campo; opciones: { valor: string; canal: Canal }[]; previo: string } = null;
+  let ultimoEscuchado = '';
+  let ultimaReglaRed = false;
+  const cont = { bajaConf: 0, silencio: 0, noEntendido: 0 };
+  const erroresTeclado: Partial<Record<Campo, number>> = {};
+  /** Última entrada por campo, para detectar órdenes contradictorias */
+  const ultima: Partial<Record<Campo, { valor: string; canal: Canal; t: number; previo: string }>> = {};
+  /** Último valor aceptado de cada campo (al que se vuelve si hay conflicto) */
+  const estable: Record<Campo, string> = Object.fromEntries(CAMPOS.map((c) => [c, ''])) as Record<Campo, string>;
+
+  // ------------------------------------------------------------------
+  //  Utilidades
+  // ------------------------------------------------------------------
+  const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.,;:¡!¿?"]/g, ' ').replace(/\s+/g, ' ').trim();
+  const titulo = (s: string) => s.toLowerCase().replace(/(^|\s)(\S)/g, (_m, a, b) => a + b.toUpperCase());
+  const soloLetras = (s: string) => [...s].filter((c) => /[A-Za-zÁÉÍÓÚÜÑáéíóúüñ' ]/.test(c)).join('').replace(/\s+/g, ' ').trim();
+  const NUM: Record<string, string> = { cero: '0', uno: '1', una: '1', un: '1', dos: '2', tres: '3', cuatro: '4', cinco: '5', seis: '6', siete: '7', ocho: '8', nueve: '9' };
+  const digitos = (s: string) => norm(s).split(' ').map((w) => NUM[w] ?? w).join('').replace(/\D/g, '');
+  const hora = () => new Date().toLocaleTimeString('es-PE', { hour12: false });
+
+  function el(c: Campo) { return form.elements.namedItem(c) as HTMLInputElement | HTMLSelectElement; }
+  function leer(c: Campo) { return c === 'categoria' ? hidCat.value : el(c).value; }
+  function textoValor(c: Campo, valor: string) {
+    if (!valor) return t(c === 'equipo_id' ? 'Individual (sin equipo)' : '(vacío)');
+    if (c === 'categoria') return t(CATEGORIAS[valor]?.label ?? valor);
+    if (c === 'evento_id' || c === 'equipo_id') {
+      const s = c === 'evento_id' ? selEvento : selEquipo;
+      const o = [...s.options].find((x) => x.value === valor);
+      return (o?.text ?? valor).split(' · ')[0].replace(/ \(\d+\/\d+\).*$/, '');
+    }
+    return valor;
+  }
+  /** Escribe un valor en el formulario sin disparar los oyentes de teclado */
+  let programatico = false;
+  async function escribir(c: Campo, valor: string) {
+    programatico = true;
+    if (c === 'categoria') {
+      hidCat.value = valor;
+      radios.forEach((r) => (r.checked = r.value === valor));
+    } else el(c).value = valor;
+    programatico = false;
+    if (c === 'evento_id') await cargarEquipos();
+    guardarBorrador();
+  }
+  const datos = () => Object.fromEntries(CAMPOS.map((c) => [c, leer(c)])) as Record<Campo, string>;
+  const llenos = () => CAMPOS.filter((c) => leer(c)).length;
+
+  // ------------------------------------------------------------------
+  //  Borrador: los datos nunca se pierden (ni al recargar)
+  // ------------------------------------------------------------------
+  const K_BORRADOR = 'ap_borrador_multimodal';
+  function guardarBorrador() {
+    try { sessionStorage.setItem(K_BORRADOR, JSON.stringify(datos())); } catch {}
+    $('#fm-borrador-txt').textContent = t(`Borrador guardado a las ${hora()} · ${llenos()} de ${CAMPOS.length} datos.`);
+  }
+  async function restaurarBorrador() {
+    let b: Partial<Record<Campo, string>> = {};
+    try { b = JSON.parse(sessionStorage.getItem(K_BORRADOR) ?? '{}'); } catch {}
+    if (b.evento_id && [...selEvento.options].some((o) => o.value === b.evento_id)) await escribir('evento_id', b.evento_id);
+    for (const c of CAMPOS) if (c !== 'evento_id' && b[c]) await escribir(c, b[c]!);
+    CAMPOS.forEach((c) => (estable[c] = leer(c)));
+    if (Object.values(b).some(Boolean)) bitacora('sistema', 'teclado', t(`Borrador recuperado (${llenos()} datos).`));
+  }
+
+  // ------------------------------------------------------------------
+  //  Bitácora de pruebas
+  // ------------------------------------------------------------------
+  type Log = { hora: string; tipo: string; canal: string; detalle: string; datos: number; modo: Modo };
+  const K_LOG = 'ap_bitacora_multimodal';
+  let registro: Log[] = (() => { try { return JSON.parse(sessionStorage.getItem(K_LOG) ?? '[]'); } catch { return []; } })();
+  const COLOR_LOG: Record<string, string> = { orden: 'text-emerald-600', fallo: 'text-rose-600', cambio: 'text-blue-600', conflicto: 'text-amber-600', sugerencia: 'text-purple-600', sistema: 'text-slate-500', error: 'text-rose-600' };
+  function bitacora(tipo: string, canal: string, detalle: string) {
+    registro.push({ hora: hora(), tipo, canal, detalle, datos: llenos(), modo });
+    try { sessionStorage.setItem(K_LOG, JSON.stringify(registro.slice(-300))); } catch {}
+    pintarLog();
+  }
+  function pintarLog() {
+    $('#fm-n-log').textContent = String(registro.length);
+    $('#fm-log').innerHTML = registro.slice(-60).reverse().map((l) =>
+      `<li class="rounded-lg bg-slate-50 px-2.5 py-1.5 dark:bg-white/5"><span class="font-mono text-slate-400">${l.hora}</span> <b class="${COLOR_LOG[l.tipo] ?? ''} uppercase">${esc(t(l.tipo))}</b> <span class="text-slate-400">[${esc(l.canal.split('+').map(t).join(' + '))}]</span> <span>${esc(t(l.detalle))}</span> <span class="text-slate-400">· ${esc(t(`${l.datos} datos`))}</span></li>`).join('')
+      || `<li class="py-4 text-center text-slate-400">${esc(t('Sin eventos aún.'))}</li>`;
+  }
+
+  // ------------------------------------------------------------------
+  //  Respuesta multisensorial (visual + sonido + vibración [+ voz])
+  // ------------------------------------------------------------------
+  function anunciar(txt: string) { const r = $('#fm-vivo'); r.textContent = ''; requestAnimationFrame(() => (r.textContent = txt)); }
+
+  let ignorarHasta = 0;
+  function hablar(txt: string) {
+    if (!$<HTMLInputElement>('#fm-leer').checked || !('speechSynthesis' in window)) return;
+    const u = new SpeechSynthesisUtterance(t(txt));
+    u.lang = 'es-PE';
+    u.rate = 1.05;
+    ignorarHasta = Date.now() + 600 + txt.length * 70; // evita que el micrófono se escuche a sí mismo
+    u.onend = () => (ignorarHasta = Date.now() + 300);
+    speechSynthesis.cancel();
+    speechSynthesis.speak(u);
+  }
+
+  function aceptado(c: Campo, valor: string, canal: Canal) {
+    // 1) Visual: destello en el campo + etiqueta del origen
+    const caja = form.querySelector<HTMLElement>(`[data-campo="${c}"]`)!;
+    const objetivo = c === 'categoria' ? caja.querySelector<HTMLElement>('.fm-chip:has(:checked)') ?? caja : el(c);
+    objetivo.classList.remove('fm-destello'); void objetivo.offsetWidth; objetivo.classList.add('fm-destello');
+    const origen = form.querySelector<HTMLElement>(`[data-origen="${c}"]`)!;
+    origen.innerHTML = `<span class="badge ml-1 bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300">${icon(canal === 'voz' ? 'mic' : canal === 'clic' ? 'hand' : 'keyboard', 'w-3 h-3')}${esc(t(`✓ ${CANAL_TXT[canal]}`))}</span>`;
+    // 2) Auditivo + 3) háptico: firma de éxito (intervalo ascendente + pulso de 40 ms)
+    feedback.exito();
+    const txt = `${t(ETQ[c])}: ${textoValor(c, valor)}`;
+    anunciar(`${txt}, ${t(CANAL_TXT[canal])}`);
+    hablar(txt);
+    v.validarCampo(c);
+    bitacora('orden', canal, txt);
+    guardarBorrador();
+  }
+
+  // ------------------------------------------------------------------
+  //  Propuestas de cambio desde cualquier canal + detección de conflictos
+  // ------------------------------------------------------------------
+  async function proponer(c: Campo, valor: string, canal: Canal) {
+    if (conflictoAbierto) return;
+    const ahora = performance.now();
+    const prev = ultima[c];
+    const otroCanal = prev && (prev.canal === 'voz') !== (canal === 'voz');
+    const reciente = prev && ahora - prev.t < U.ventanaConflictoMs;
+    // En campos de texto, escribir DESPUÉS de dictar es una corrección (no un conflicto);
+    // dictar DESPUÉS de escribir algo distinto sí lo es (la voz pisaría lo escrito).
+    const esCorreccion = TEXTO.includes(c) && canal !== 'voz';
+    if (prev && otroCanal && reciente && !esCorreccion && norm(prev.valor) !== norm(valor)) {
+      // texto: se mantiene lo escrito; opciones: se vuelve al valor anterior a ambas órdenes
+      const previo = TEXTO.includes(c) ? leer(c) : prev.previo;
+      await escribir(c, previo); // no se ejecuta ninguna de las dos órdenes hasta aclarar
+      delete ultima[c];
+      return abrirConflicto(c, [prev, { valor, canal }], previo);
+    }
+    ultima[c] = { valor, canal, t: ahora, previo: estable[c] };
+    if (leer(c) !== valor) await escribir(c, valor);
+    estable[c] = valor;
+    erroresTeclado[c] = 0;
+    aceptado(c, valor, canal);
+  }
+
+  function abrirConflicto(c: Campo, opciones: { valor: string; canal: Canal }[], previo: string) {
+    conflictoAbierto = { campo: c, opciones, previo };
+    const d = $<HTMLDialogElement>('#fm-conflicto');
+    const [a, b] = opciones;
+    $('#fmc-texto').textContent = t(`Para «${ETQ[c]}» recibí dos órdenes distintas: «${textoValor(c, a.valor)}» ${CANAL_TXT[a.canal]} y «${textoValor(c, b.valor)}» ${CANAL_TXT[b.canal]}. No cambié nada todavía.`);
+    $('#fmc-opciones').innerHTML = opciones.map((o, i) => `<button type="button" class="btn-outline justify-start !py-3 text-left" data-opc="${i}">
+        <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-navy-800 text-xs font-bold text-white">${i + 1}</span>
+        ${icon(o.canal === 'voz' ? 'mic' : o.canal === 'clic' ? 'hand' : 'keyboard', 'w-4 h-4 text-slate-500')}
+        <span class="flex-1"><b>${esc(textoValor(c, o.valor))}</b> <span class="text-xs font-normal text-slate-500">${esc(t(`(${CANAL_TXT[o.canal]})`))}</span></span></button>`).join('');
+    feedback.aviso(); // sonido neutro de 2 notas + vibración corta-corta
+    anunciar(t(`Conflicto en ${ETQ[c]}. Opción 1: ${textoValor(c, a.valor)}. Opción 2: ${textoValor(c, b.valor)}. ¿Cuál es la correcta?`));
+    hablar(`¿${textoValor(c, a.valor)} o ${textoValor(c, b.valor)}?`);
+    bitacora('conflicto', `${a.canal}+${b.canal}`, t(`Conflicto en ${ETQ[c]}: «${textoValor(c, a.valor)}» o «${textoValor(c, b.valor)}». No se ejecutó ninguna.`));
+    d.showModal();
+    (d.querySelector('[data-opc="0"]') as HTMLElement).focus();
+  }
+
+  async function resolverConflicto(i: number | null) {
+    if (!conflictoAbierto) return;
+    const { campo, opciones, previo } = conflictoAbierto;
+    conflictoAbierto = null;
+    $<HTMLDialogElement>('#fm-conflicto').close();
+    if (i === null) {
+      await escribir(campo, previo);
+      feedback.cancelacion();
+      anunciar(t(`${ETQ[campo]} se quedó como estaba.`));
+      bitacora('conflicto', 'usuario', t(`Aclaración cancelada: ${ETQ[campo]} conserva «${textoValor(campo, previo)}».`));
+      return;
+    }
+    const o = opciones[i];
+    bitacora('conflicto', 'usuario', t(`Aclarado en 1 paso: ${ETQ[campo]} = «${textoValor(campo, o.valor)}».`));
+    await escribir(campo, o.valor);
+    estable[campo] = o.valor;
+    ultima[campo] = { valor: o.valor, canal: o.canal, t: 0, previo };
+    aceptado(campo, o.valor, o.canal);
+  }
+  $('#fmc-opciones').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-opc]');
+    if (b) resolverConflicto(Number(b.dataset.opc));
+  });
+  $('#fm-conflicto').addEventListener('cancel', (e) => { e.preventDefault(); resolverConflicto(null); });
+  $('#fm-conflicto').addEventListener('keydown', (e) => {
+    if (e.key === '1' || e.key === '2') { e.preventDefault(); resolverConflicto(Number(e.key) - 1); }
+  });
+
+  // ------------------------------------------------------------------
+  //  Canal TECLADO / CLIC / TÁCTIL
+  // ------------------------------------------------------------------
+  for (const c of TEXTO) {
+    const inp = el(c) as HTMLInputElement;
+    inp.addEventListener('focus', () => activar(c));
+    inp.addEventListener('input', () => {
+      if (programatico) return;
+      ultima[c] = { valor: inp.value, canal: 'teclado', t: performance.now(), previo: estable[c] };
+      guardarBorrador();
+    });
+    inp.addEventListener('change', () => {
+      if (programatico) return;
+      if (v.validarCampo(c)) {
+        estable[c] = inp.value;
+        if (inp.value) { feedback.tic(); bitacora('orden', 'teclado', `${t(ETQ[c])}: ${inp.value}`); }
+      }
+    });
+    inp.addEventListener('blur', () => {
+      if (inp.getAttribute('aria-invalid') !== 'true' || !inp.value) return;
+      erroresTeclado[c] = (erroresTeclado[c] ?? 0) + 1;
+      if (erroresTeclado[c]! >= U.erroresTeclado && modo === 'teclado') { erroresTeclado[c] = 0; activar(c); sugerir('errores-teclado'); }
+    });
+  }
+  selEvento.addEventListener('focus', () => activar('evento_id'));
+  selEquipo.addEventListener('focus', () => activar('equipo_id'));
+  selEvento.addEventListener('change', async () => { if (!programatico) { await cargarEquipos(); proponer('evento_id', selEvento.value, 'clic'); } });
+  selEquipo.addEventListener('change', () => { if (!programatico) proponer('equipo_id', selEquipo.value, 'clic'); });
+  radios.forEach((r) => {
+    r.addEventListener('focus', () => activar('categoria'));
+    r.addEventListener('change', () => { if (!programatico && r.checked) { hidCat.value = r.value; proponer('categoria', r.value, 'clic'); } });
+  });
+
+  function activar(c: Campo) {
+    campoActivo = c;
+    $$('.fm-campo').forEach((x) => x.classList.toggle('fm-activo', x.dataset.campo === c));
+    $('#fm-campo-activo').innerHTML = `${icon('arrowRight', 'w-3 h-3')}${esc(t(`Campo activo: ${ETQ[c]}`))}`;
+  }
+  function enfocar(c: Campo) {
+    activar(c);
+    const objetivo = c === 'categoria' ? (radios.find((r) => r.checked) ?? radios[0]) : el(c);
+    objetivo.focus({ preventScroll: true });
+    objetivo.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  const primeroVacio = () => CAMPOS.find((c) => c !== 'equipo_id' && !leer(c)) ?? campoActivo;
+
+  // ------------------------------------------------------------------
+  //  Eventos y equipos (API real del backend)
+  // ------------------------------------------------------------------
+  /** Nombres originales (en español) de los eventos: la voz se reconoce en castellano aunque la pantalla esté en quechua */
+  const nombreEs: Record<string, string> = {};
+  async function cargarEventos() {
+    try {
+      const evs = await llenarEventos(selEvento, { vacio: 'Selecciona un evento', filtro: (e) => admin || !['finalizado', 'cancelado', 'borrador'].includes(e.estado), preferido: qs('evento') });
+      evs.forEach((e) => (nombreEs[String(e.id)] = e.nombre));
+    } catch (e) {
+      selEvento.innerHTML = `<option value="">${esc(t('No se pudieron cargar los eventos'))}</option>`;
+      bitacora('error', 'sistema', `${t('No se pudieron cargar los eventos')}: ${t((e as Error).message)}`);
+    }
+  }
+  async function cargarEquipos() {
+    const id = selEvento.value;
+    const antes = selEquipo.value;
+    if (!id) { selEquipo.innerHTML = `<option value="">${esc(t('— Primero elige un evento —'))}</option>`; return; }
+    try {
+      const eqs = await api<any[]>(`/equipos?evento_id=${id}`);
+      selEquipo.innerHTML = `<option value="">${esc(t('Individual (sin equipo)'))}</option>` + eqs.map((q) => {
+        const lleno = q.integrantes >= q.max_jugadores;
+        return `<option value="${q.id}" ${lleno ? 'disabled' : ''}>${esc(q.nombre)} (${q.integrantes}/${q.max_jugadores})${lleno ? ' – ' + esc(t('completo')) : ''}</option>`;
+      }).join('');
+    } catch { selEquipo.innerHTML = `<option value="">${esc(t('Individual (sin equipo)'))}</option>`; }
+    if ([...selEquipo.options].some((o) => o.value === antes && !o.disabled)) selEquipo.value = antes;
+  }
+
+  // ------------------------------------------------------------------
+  //  Canal VOZ (Web Speech API)
+  // ------------------------------------------------------------------
+  const SR: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+  let rec: any = null;
+  let detenerAdrede = false;
+  let reinicios: number[] = [];
+  let degradando = false;
+
+  type Orden =
+    | { tipo: 'campo'; campo: Campo; valor: string }
+    | { tipo: 'accion'; accion: 'registrar' | 'teclado' | 'siguiente' | 'anterior' | 'borrar' | 'ayuda' | 'limpiar'; campo?: Campo }
+    | { tipo: 'dudoso'; campo: Campo; texto: string };
+
+  /** Busca la opción de un <select> que mejor coincide con lo dicho */
+  function buscarOpcion(s: HTMLSelectElement, dicho: string): string | null {
+    const pal = norm(dicho).split(' ').filter((w) => w.length > 2);
+    let mejor = { v: '', p: 0, empate: false };
+    for (const o of s.options) {
+      if (!o.value || o.disabled) continue;
+      const txt = norm(`${o.text} ${s === selEvento ? nombreEs[o.value] ?? '' : ''}`);
+      const p = pal.filter((w) => txt.includes(w)).length;
+      if (p > mejor.p) mejor = { v: o.value, p, empate: false };
+      else if (p && p === mejor.p) mejor.empate = true;
+    }
+    return mejor.p && !mejor.empate ? mejor.v : null;
+  }
+  function buscarCategoria(dicho: string): string | null {
+    const n = norm(dicho);
+    return Object.entries(CATEGORIAS).find(([k, c]) => n.includes(norm(c.label)) || n.includes(k))?.[0] ?? null;
+  }
+  const NOMBRE_CAMPO: [RegExp, Campo][] = [[/nombre/, 'nombres'], [/apellido/, 'apellidos'], [/dni|documento/, 'dni'], [/celular|telefono|numero/, 'telefono'], [/equipo/, 'equipo_id'], [/categoria/, 'categoria'], [/evento/, 'evento_id']];
+
+  function interpretar(texto: string): Orden | null {
+    const n = norm(texto);
+    let m: RegExpMatchArray | null;
+    if (/^(registrar|inscribir|enviar|guardar)( (la )?(inscripcion|formulario))?$/.test(n)) return { tipo: 'accion', accion: 'registrar' };
+    if (/^((usar|cambiar a|activar) )?teclado$|^(escribir|detener|parar|silencio)( voz)?$/.test(n)) return { tipo: 'accion', accion: 'teclado' };
+    if (/^(siguiente|proximo)( campo)?$/.test(n)) return { tipo: 'accion', accion: 'siguiente' };
+    if (/^(anterior|atras|volver)( campo)?$/.test(n)) return { tipo: 'accion', accion: 'anterior' };
+    if (/^(ayuda|comandos|que puedo decir)$/.test(n)) return { tipo: 'accion', accion: 'ayuda' };
+    if (/^(limpiar|borrar) (todo|formulario)$/.test(n)) return { tipo: 'accion', accion: 'limpiar' };
+    if ((m = n.match(/^(?:borrar|corregir)(?: (?:el |la |los )?(.+))?$/))) return { tipo: 'accion', accion: 'borrar', campo: m[1] ? NOMBRE_CAMPO.find(([rx]) => rx.test(m![1]))?.[1] : undefined };
+    if ((m = n.match(/^(?:me llamo|mis? nombres? (?:es |son )?|nombres? (?:es |son )?)(.+)$/))) return { tipo: 'campo', campo: 'nombres', valor: titulo(soloLetras(m[1])) };
+    if ((m = n.match(/^(?:mis? )?apellidos? (?:es |son )?(.+)$/))) return { tipo: 'campo', campo: 'apellidos', valor: titulo(soloLetras(m[1])) };
+    if ((m = n.match(/^(?:mi )?(?:dni|d n i|documento)(?: es)? (.+)$/))) return { tipo: 'campo', campo: 'dni', valor: digitos(m[1]) };
+    if ((m = n.match(/^(?:mi )?(?:celular|telefono|numero|whatsapp)(?: es)? (.+)$/))) return { tipo: 'campo', campo: 'telefono', valor: digitos(m[1]) };
+    if (/^(sin equipo|individual|ningun equipo)$/.test(n)) return { tipo: 'campo', campo: 'equipo_id', valor: '' };
+    if ((m = n.match(/^(?:el )?equipo (.+)$/))) { const val = buscarOpcion(selEquipo, m[1]); return val ? { tipo: 'campo', campo: 'equipo_id', valor: val } : { tipo: 'dudoso', campo: 'equipo_id', texto: m[1] }; }
+    if ((m = n.match(/^(?:el )?evento (.+)$/))) { const val = buscarOpcion(selEvento, m[1]); return val ? { tipo: 'campo', campo: 'evento_id', valor: val } : { tipo: 'dudoso', campo: 'evento_id', texto: m[1] }; }
+    if ((m = n.match(/^(?:(?:seleccionar|elegir|escoger|marcar|soy)(?: la| el)? )?(?:categoria )?(.+)$/))) {
+      const cat = buscarCategoria(m[1]);
+      if (cat && (n.split(' ').length <= 4)) return { tipo: 'campo', campo: 'categoria', valor: cat };
+    }
+    return null;
+  }
+
+  /** Punto único de entrada de todo lo que se dicta (real o simulado) */
+  async function procesarVoz(texto: string, confianza: number) {
+    if (Date.now() < ignorarHasta) return; // es nuestra propia voz sintetizada
+    texto = texto.trim();
+    if (!texto) return;
+    ultimoEscuchado = texto;
+    $('#st-confianza').textContent = confianza > 0 ? `${Math.round(confianza * 100)} %` : t('sin dato');
+    $('#fm-interim').textContent = `«${texto}»`;
+
+    // Conflicto abierto: la voz también puede resolverlo
+    if (conflictoAbierto) {
+      const n = norm(texto);
+      if (/(opcion )?(uno|1|primera)/.test(n)) return resolverConflicto(0);
+      if (/(opcion )?(dos|2|segunda)/.test(n)) return resolverConflicto(1);
+      if (/cancelar|ninguna|ninguno/.test(n)) return resolverConflicto(null);
+      const i = conflictoAbierto.opciones.findIndex((o) => norm(textoValor(conflictoAbierto!.campo, o.valor)) === norm(n) || (conflictoAbierto!.campo === 'categoria' && buscarCategoria(n) === o.valor));
+      if (i >= 0) return resolverConflicto(i);
+      return;
+    }
+
+    // R5: pérdida de precisión (ruido)
+    if (confianza > 0 && confianza < U.confianzaMinima) {
+      cont.bajaConf++;
+      mostrarEscuchado();
+      bitacora('fallo', 'voz', `${t(`Baja confianza (${Math.round(confianza * 100)} %)`)}: «${texto}» (${cont.bajaConf}/${U.bajasSeguidas})`);
+      if (cont.bajaConf >= U.bajasSeguidas) return degradar('ruido');
+      feedback.aviso();
+      anunciar(`${t('No estoy seguro de haber entendido. Repite, por favor.')} «${texto}»`);
+      return;
+    }
+    cont.bajaConf = 0; cont.silencio = 0;
+
+    let orden = interpretar(texto);
+    // Dictado libre: sin nombre de campo, va al campo activo
+    if (!orden) {
+      const c = campoActivo;
+      if (c === 'nombres' || c === 'apellidos') orden = { tipo: 'campo', campo: c, valor: titulo(soloLetras(texto)) };
+      else if (c === 'dni' || c === 'telefono') { const d = digitos(texto); if (d) orden = { tipo: 'campo', campo: c, valor: d }; }
+      else if (c === 'categoria') { const k = buscarCategoria(texto); if (k) orden = { tipo: 'campo', campo: c, valor: k }; }
+      else { const val = buscarOpcion(c === 'evento_id' ? selEvento : selEquipo, texto); if (val) orden = { tipo: 'campo', campo: c, valor: val }; }
+    }
+
+    if (!orden || orden.tipo === 'dudoso') {
+      cont.noEntendido++;
+      mostrarEscuchado();
+      feedback.aviso();
+      const txt = orden?.tipo === 'dudoso' ? t(`No encontré «${orden.texto}» en la lista de ${ETQ[orden.campo]}.`) : t(`No reconozco la orden «${texto}».`);
+      anunciar(txt);
+      $('#fm-interim').textContent = txt;
+      bitacora('fallo', 'voz', `${txt} (${cont.noEntendido}/${U.noEntendidosSeguidos})`);
+      if (cont.noEntendido >= U.noEntendidosSeguidos) { cont.noEntendido = 0; sugerir('no-entendido'); }
+      return;
+    }
+    cont.noEntendido = 0;
+    ocultarEscuchado();
+
+    if (orden.tipo === 'campo') {
+      activar(orden.campo);
+      if (!orden.valor && orden.campo !== 'equipo_id') { feedback.aviso(); anunciar(t(`No entendí el valor para ${ETQ[orden.campo]}.`)); return; }
+      return proponer(orden.campo, orden.valor, 'voz');
+    }
+    switch (orden.accion) {
+      case 'registrar': bitacora('orden', 'voz', t('Registrar inscripción')); return form.requestSubmit();
+      case 'teclado': return cambiarModo('teclado', 'manual-teclado');
+      case 'siguiente': case 'anterior': {
+        const i = CAMPOS.indexOf(campoActivo) + (orden.accion === 'siguiente' ? 1 : -1);
+        const c = CAMPOS[(i + CAMPOS.length) % CAMPOS.length];
+        activar(c); feedback.tic(); anunciar(t(`Campo activo: ${ETQ[c]}`)); hablar(ETQ[c]); return;
+      }
+      case 'borrar': {
+        const c = orden.campo ?? campoActivo;
+        await escribir(c, ''); estable[c] = ''; activar(c); v.mostrar(c, null);
+        form.querySelector<HTMLElement>(`[data-origen="${c}"]`)!.innerHTML = '';
+        feedback.cancelacion(); anunciar(t(`${ETQ[c]} borrado`)); bitacora('orden', 'voz', t(`${ETQ[c]} borrado`)); return;
+      }
+      case 'limpiar': return limpiar();
+      case 'ayuda': feedback.tic(); toast(t('Di el nombre del campo y luego el valor. Por ejemplo: «nombre Luis», «DNI 73264518», «categoría jugador», «registrar».'), 'info', false); return;
+    }
+  }
+
+  function mostrarEscuchado() {
+    $('#fm-escuchado').classList.remove('hidden');
+    $('#fm-escuchado-txt').textContent = ultimoEscuchado;
+    $('#fm-escuchado-usar').querySelector('span')!.textContent = t(`Usar en «${ETQ[campoActivo]}»`);
+  }
+  function ocultarEscuchado() { $('#fm-escuchado').classList.add('hidden'); }
+  $('#fm-escuchado-descartar').addEventListener('click', ocultarEscuchado);
+  $('#fm-escuchado-usar').addEventListener('click', async () => {
+    const c = campoActivo;
+    let val = ultimoEscuchado;
+    if (c === 'nombres' || c === 'apellidos') val = titulo(soloLetras(val));
+    else if (c === 'dni' || c === 'telefono') val = digitos(val).slice(0, c === 'dni' ? 8 : 9);
+    else if (c === 'categoria') val = buscarCategoria(val) ?? '';
+    else val = buscarOpcion(c === 'evento_id' ? selEvento : selEquipo, val) ?? '';
+    if (!val) return toast(t(`«${ultimoEscuchado}» no corresponde a ${ETQ[c]}.`), 'error');
+    ocultarEscuchado();
+    await proponer(c, val, 'clic');
+    enfocar(c);
+  });
+
+  function iniciarVoz(regla: ReglaId) {
+    if (!SR) return degradar('sin-soporte');
+    if (!navigator.onLine) return degradar('sin-conexion');
+    vozSimulada = false;
+    detenerAdrede = false;
+    degradando = false;
+    if (!rec) {
+      rec = new SR();
+      rec.lang = 'es-PE'; // Chrome no reconoce quechua por voz: el dictado siempre es en castellano
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.maxAlternatives = 1;
+      rec.onresult = (e: any) => {
+        let interim = '';
+        for (let i = e.resultIndex; i < e.results.length; i++) {
+          const r = e.results[i];
+          if (r.isFinal) procesarVoz(r[0].transcript, r[0].confidence ?? 0);
+          else interim += r[0].transcript;
+        }
+        if (interim && Date.now() >= ignorarHasta) $('#fm-interim').textContent = t(`Escuchando: «${interim}»…`);
+        ultimoResultado = Date.now();
+      };
+      rec.onerror = (e: any) => manejarErrorVoz(e.error);
+      rec.onaudiostart = () => { pintarPermiso('concedido'); iniciarMedidor(); };
+      rec.onend = () => {
+        // Chrome corta tras unos segundos de silencio: se reanuda solo
+        if (modo === 'voz' && !detenerAdrede && !degradando) {
+          reinicios = reinicios.filter((x) => Date.now() - x < 60000);
+          if (reinicios.length > 25) return degradar('sin-microfono');
+          reinicios.push(Date.now());
+          setTimeout(() => { try { rec.start(); } catch {} }, 250);
+        }
+      };
+    }
+    try { rec.start(); } catch {}
+    cambiarModo('voz', regla);
+  }
+
+  function detenerVoz() {
+    detenerAdrede = true;
+    try { rec?.abort(); } catch {}
+    detenerMedidor();
+  }
+
+  function manejarErrorVoz(error: string) {
+    if (error === 'aborted') return;
+    if (error === 'not-allowed' || error === 'service-not-allowed') { pintarPermiso('denegado'); return degradar('permiso'); }
+    if (error === 'audio-capture') return degradar('sin-microfono');
+    if (error === 'network') return degradar('sin-conexion');
+    if (error === 'language-not-supported') return degradar('sin-soporte');
+    if (error === 'no-speech') {
+      cont.silencio++;
+      bitacora('fallo', 'voz', `${t('Silencio: no se escuchó nada')} (${cont.silencio}/${U.silenciosSeguidos})`);
+      if (cont.silencio >= U.silenciosSeguidos) { cont.silencio = 0; sugerir('silencio'); }
+      return;
+    }
+    bitacora('fallo', 'voz', `${t('Error desconocido del reconocedor')}: ${error}`);
+  }
+
+  // ---------- Medidor de ruido ambiente (R6) ----------
+  let medidor: { stream: MediaStream; ctx: AudioContext; id: number } | null = null;
+  let ruidoDesde = 0;
+  let ultimoResultado = Date.now();
+  let ruidoSimuladoHasta = 0;
+  async function iniciarMedidor() {
+    if (medidor || !navigator.mediaDevices?.getUserMedia) return;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const ctx = new AudioContext();
+      const an = ctx.createAnalyser();
+      an.fftSize = 512;
+      ctx.createMediaStreamSource(stream).connect(an);
+      const buf = new Uint8Array(an.fftSize);
+      const id = window.setInterval(() => {
+        an.getByteTimeDomainData(buf);
+        let s = 0; for (const x of buf) s += ((x - 128) / 128) ** 2;
+        const nivel = Math.min(100, Math.round(Math.sqrt(s / buf.length) * 300));
+        pintarRuido(Date.now() < ruidoSimuladoHasta ? 85 : nivel);
+      }, 200);
+      medidor = { stream, ctx, id };
+    } catch { /* el reconocedor ya informa su propio error */ }
+  }
+  function detenerMedidor() {
+    if (medidor) { clearInterval(medidor.id); medidor.stream.getTracks().forEach((pista) => pista.stop()); medidor.ctx.close(); medidor = null; }
+    pintarRuido(-1);
+  }
+  function pintarRuido(nivel: number) {
+    const barra = $('#st-ruido-barra');
+    if (nivel < 0) { barra.style.width = '0%'; $('#st-ruido-txt').textContent = t('Micrófono apagado'); return; }
+    const alto = nivel > U.ruidoNivel;
+    barra.style.width = `${nivel}%`;
+    barra.className = `h-2.5 rounded-full transition-all ${alto ? 'bg-rose-500' : nivel > 30 ? 'bg-amber-500' : 'bg-emerald-500'}`;
+    $('#st-ruido-txt').textContent = `${t(alto ? 'Alto' : nivel > 30 ? 'Medio' : 'Bajo')} (${nivel})`;
+    $('#st-ruido').setAttribute('aria-valuenow', String(nivel));
+    if (modo !== 'voz') return;
+    if (alto) {
+      ruidoDesde ||= Date.now();
+      if (Date.now() - ruidoDesde > U.ruidoMs && Date.now() - ultimoResultado > U.ruidoMs) { ruidoDesde = 0; ultimoResultado = Date.now(); sugerir('ruido-ambiente'); }
+    } else ruidoDesde = 0;
+  }
+
+  // ------------------------------------------------------------------
+  //  Cambio de modalidad, degradación grácil y sugerencias
+  // ------------------------------------------------------------------
+  function cambiarModo(nuevo: Modo, regla: ReglaId) {
+    const antes = modo;
+    if (nuevo === 'teclado') { detenerVoz(); vozSimulada = false; }
+    modo = nuevo;
+    pintarModo();
+    if (antes !== nuevo) {
+      bitacora('cambio', nuevo, `${REGLA[regla].codigo}: ${t(antes)} → ${t(nuevo)} (${t(REGLA[regla].titulo)})`);
+      feedback.exito(); // la orden de cambiar se aceptó
+      anunciar(t(REGLA[regla].titulo) + '. ' + t(REGLA[regla].mensaje));
+      if (regla === 'manual-voz' || regla === 'manos-ocupadas') hablar(REGLA[regla].mensaje);
+    }
+    if (nuevo === 'teclado') enfocar(campoActivo);
+  }
+
+  /** DEGRADACIÓN GRÁCIL: falla la voz → teclado al instante, sin perder nada */
+  function degradar(regla: ReglaId) {
+    if (degradando && modo === 'teclado') return;
+    degradando = true;
+    const r = REGLA[regla];
+    if (regla === 'sin-conexion') ultimaReglaRed = true;
+    guardarBorrador(); // 1) asegurar los datos antes de tocar nada
+    detenerVoz(); // 2) apagar el micrófono sin reiniciar el formulario
+    modo = 'teclado';
+    vozSimulada = false;
+    pintarModo();
+    // 3) aviso claro (visual) + firma de error (sonido grave + 3 pulsos de vibración)
+    const aviso = $('#fm-aviso');
+    aviso.className = 'mx-6 mb-2 rounded-2xl border-l-8 border-rose-500 bg-rose-50 p-4 text-rose-900 dark:bg-rose-500/10 dark:text-rose-100';
+    $('#fm-aviso-ic').innerHTML = icon(regla === 'permiso' ? 'lock' : regla === 'ruido' ? 'waves' : regla === 'sin-microfono' ? 'micOff' : 'alert', 'w-6 h-6 text-rose-600');
+    $('#fm-aviso-titulo').textContent = `${t(r.titulo)} → ${t('cambiamos a teclado')}`;
+    $('#fm-aviso-texto').textContent = t(r.mensaje);
+    $('#fm-aviso-datos').textContent = t(`✓ Se conservaron ${llenos()} de ${CAMPOS.length} datos. Sigue en «${ETQ[primeroVacio()]}».`);
+    $('#fm-aviso-reintentar').classList.toggle('hidden', !r.reintentar || !SR);
+    feedback.error();
+    if (ultimoEscuchado && regla === 'ruido') mostrarEscuchado();
+    // 4) teclado listo de inmediato en el primer campo pendiente
+    enfocar(primeroVacio());
+    anunciar(`${t(r.titulo)}. ${t('Cambiamos a teclado. Tus datos se conservaron.')}`);
+    bitacora('fallo', 'sistema', `${r.codigo}: ${t(r.titulo)}`);
+    bitacora('cambio', 'teclado', `${r.codigo}: ${t(`voz → teclado automático. Datos conservados: ${llenos()}.`)}`);
+    setTimeout(() => (degradando = false), 800);
+  }
+  $('#fm-aviso-cerrar').addEventListener('click', () => { $('#fm-aviso').classList.add('hidden'); enfocar(campoActivo); });
+  $('#fm-aviso-reintentar').addEventListener('click', () => { $('#fm-aviso').classList.add('hidden'); iniciarVoz('manual-voz'); });
+
+  const ultimaSugerencia: Partial<Record<ReglaId, number>> = {};
+  let sugTimer = 0;
+  function sugerir(regla: ReglaId) {
+    if (Date.now() - (ultimaSugerencia[regla] ?? 0) < 60000) return; // no insistir
+    const r = REGLA[regla];
+    if (r.a === 'Voz' && (!SR || !navigator.onLine)) return; // no sugerir lo que no funcionaría
+    ultimaSugerencia[regla] = Date.now();
+    $('#fms-ic').innerHTML = icon(r.a === 'Voz' ? 'mic' : 'keyboard', 'w-5 h-5');
+    $('#fms-titulo').textContent = t(r.titulo);
+    $('#fms-texto').textContent = t(r.mensaje);
+    $('#fms-si').innerHTML = `${icon(r.a === 'Voz' ? 'mic' : 'keyboard', 'w-4 h-4')}${esc(t(`Cambiar a ${r.a.toLowerCase()}`))}`;
+    $('#fms-no').textContent = t(`Seguir con ${modo}`);
+    $('#fm-sugerencia').classList.remove('hidden');
+    $('#fm-sugerencia').dataset.regla = regla;
+    feedback.aviso();
+    anunciar(`${t(r.titulo)}. ${t(r.mensaje)}`);
+    bitacora('sugerencia', 'sistema', `${r.codigo}: ${t(r.titulo)}`);
+    clearTimeout(sugTimer);
+    sugTimer = window.setTimeout(() => $('#fm-sugerencia').classList.add('hidden'), 15000);
+  }
+  $('#fms-si').addEventListener('click', () => {
+    const regla = $('#fm-sugerencia').dataset.regla as ReglaId;
+    $('#fm-sugerencia').classList.add('hidden');
+    bitacora('sugerencia', 'usuario', `${REGLA[regla].codigo}: ${t('sugerencia aceptada')}`);
+    if (REGLA[regla].a === 'Voz') iniciarVoz(regla); else cambiarModo('teclado', regla);
+  });
+  $('#fms-no').addEventListener('click', () => {
+    $('#fm-sugerencia').classList.add('hidden');
+    feedback.cancelacion();
+    bitacora('sugerencia', 'usuario', `${REGLA[$('#fm-sugerencia').dataset.regla as ReglaId].codigo}: ${t(`sugerencia rechazada, sigue con ${modo}`)}`);
+  });
+
+  // ---------- Pintado del modo ----------
+  function pintarModo() {
+    const voz = modo === 'voz';
+    $('#fm-btn-voz').setAttribute('aria-pressed', String(voz));
+    $('#fm-btn-teclado').setAttribute('aria-pressed', String(!voz));
+    $$('.fm-modo').forEach((b) => {
+      const on = b.getAttribute('aria-pressed') === 'true';
+      b.className = `fm-modo flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-bold transition ${on ? 'bg-navy-800 text-white shadow dark:bg-brand-500' : 'text-navy-800 hover:bg-white dark:text-slate-200 dark:hover:bg-white/10'}`;
+    });
+    $('#fm-estado').className = `flex items-center gap-3 px-6 py-3 text-sm ${voz ? 'bg-brand-50 dark:bg-brand-500/10' : 'bg-slate-50 dark:bg-white/5'}`;
+    $('#fm-estado-ic').className = `flex h-9 w-9 items-center justify-center rounded-full ${voz ? 'fm-pulso bg-brand-500 text-white' : 'bg-navy-100 text-navy-700 dark:bg-white/10 dark:text-slate-200'}`;
+    $('#fm-estado-ic').innerHTML = icon(voz ? 'mic' : 'keyboard', 'w-5 h-5');
+    $('#fm-estado-txt').textContent = t(voz ? (vozSimulada ? 'Voz activa (simulada): te escucho' : 'Voz activa: te escucho') : 'Teclado / táctil activo');
+    if (!voz) $('#fm-interim').textContent = SR ? t('Pulsa «Voz» o Alt + V para dictar.') : '';
+  }
+  function pintarPermiso(estado: string) {
+    const txt: Record<string, string> = { granted: '✓ Concedido', concedido: '✓ Concedido', denied: '✗ Denegado', denegado: '✗ Denegado', prompt: 'Se pedirá al dictar' };
+    $('#st-permiso').textContent = t(txt[estado] ?? estado);
+  }
+  function pintarRed() { $('#st-red').textContent = t(navigator.onLine ? '✓ En línea' : '✗ Sin internet'); }
+
+  // ------------------------------------------------------------------
+  //  Botones, atajos y reglas automáticas de teclado → voz
+  // ------------------------------------------------------------------
+  $('#fm-btn-voz').addEventListener('click', () => (modo === 'voz' ? null : iniciarVoz('manual-voz')));
+  $('#fm-btn-teclado').addEventListener('click', () => cambiarModo('teclado', 'manual-teclado'));
+  $$('[data-dictar]').forEach((b) => b.addEventListener('click', () => {
+    activar(b.dataset.dictar as Campo);
+    if (modo !== 'voz') iniciarVoz('manual-voz'); else { feedback.tic(); anunciar(t(`Dicta ${ETQ[campoActivo]}`)); }
+  }));
+  document.addEventListener('keydown', (e) => {
+    if (!e.altKey || e.ctrlKey || e.metaKey) return;
+    if (e.key.toLowerCase() === 'v') { e.preventDefault(); if (modo !== 'voz') iniciarVoz('manual-voz'); }
+    if (e.key.toLowerCase() === 'k') { e.preventDefault(); cambiarModo('teclado', 'manual-teclado'); }
+  });
+
+  // R10: manos ocupadas
+  $('#fm-manos').addEventListener('change', (e) => {
+    const on = (e.target as HTMLInputElement).checked;
+    if (on) { $<HTMLInputElement>('#fm-leer').checked = true; activar(primeroVacio()); iniciarVoz('manos-ocupadas'); }
+    else bitacora('sistema', 'usuario', t('Modo manos libres desactivado'));
+  });
+
+  // R12: inactividad con formulario incompleto
+  let inactivoDesde = Date.now();
+  ['keydown', 'pointerdown', 'input'].forEach((ev) => document.addEventListener(ev, () => (inactivoDesde = Date.now())));
+  setInterval(() => {
+    const dentro = form.contains(document.activeElement);
+    if (modo === 'teclado' && dentro && llenos() < CAMPOS.length - 1 && Date.now() - inactivoDesde > U.inactividadMs) { inactivoDesde = Date.now(); sugerir('inactividad'); }
+  }, 1000);
+  // La navegación por voz de la barra superior usa el micrófono: aquí se pasa a teclado para no competir
+  window.addEventListener('voz-nav', () => { if (modo === 'voz') cambiarModo('teclado', 'manual-teclado'); });
+  // R4 / R13: conexión
+  window.addEventListener('offline', () => { pintarRed(); if (modo === 'voz' && !vozSimulada) degradar('sin-conexion'); });
+  window.addEventListener('online', () => { pintarRed(); if (ultimaReglaRed) { ultimaReglaRed = false; sugerir('reconexion'); } });
+
+  // ------------------------------------------------------------------
+  //  Envío (API real) — un fallo del servidor tampoco borra nada
+  // ------------------------------------------------------------------
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (conflictoAbierto) return;
+    hidCat.value = radios.find((r) => r.checked)?.value ?? hidCat.value;
+    if (!v.validarTodo()) {
+      const c = CAMPOS.find((x) => form.querySelector(`[data-error="${x}"]`)?.textContent) ?? primeroVacio();
+      if (c === 'categoria') enfocar(c); else activar(c);
+      anunciar(`${t(`Falta corregir ${ETQ[c]}`)}: ${t(form.querySelector(`[data-error="${c}"]`)?.textContent ?? '')}`);
+      hablar(`Falta corregir ${ETQ[c]}`);
+      bitacora('error', modo, t(`Falta corregir ${ETQ[c]}`));
+      return;
+    }
+    const body = datos();
+    await conCarga($<HTMLButtonElement>('#fm-enviar'), async () => {
+      try {
+        await api('/participantes', { method: 'POST', body });
+        feedback.exito();
+        const nombre = `${body.nombres} ${body.apellidos}`;
+        $('#fm-ok-texto').textContent = t(`${nombre} quedó inscrito en «${textoValor('evento_id', body.evento_id)}».`) + (admin ? '' : ' ' + t('Está pendiente de confirmación del administrador.'));
+        form.classList.add('hidden');
+        $('#fm-ok').classList.remove('hidden');
+        $('#fm-ok').focus();
+        anunciar(`${t('Inscripción registrada')}: ${nombre}`);
+        hablar(`${nombre} quedó inscrito en «${textoValor('evento_id', body.evento_id)}».`);
+        bitacora('orden', modo, `${t('Inscripción registrada')}: ${nombre}`);
+        sessionStorage.removeItem(K_BORRADOR);
+        detenerVoz();
+        modo = 'teclado';
+        pintarModo();
+      } catch (err) {
+        if (err instanceof ApiError && Object.keys(err.errores).length) {
+          v.errores(err.errores);
+          feedback.error();
+        } else toast(`${t((err as Error).message)} ${t('Tus datos siguen en el formulario.')}`, 'error');
+        bitacora('error', 'sistema', `${t('No se pudo registrar')}: ${t((err as Error).message)} ${t(`(datos conservados: ${llenos()})`)}`);
+      }
+    });
+  });
+
+  async function limpiar() {
+    for (const c of CAMPOS) { await escribir(c, ''); estable[c] = ''; form.querySelector<HTMLElement>(`[data-origen="${c}"]`)!.innerHTML = ''; }
+    v.limpiar();
+    sessionStorage.removeItem(K_BORRADOR);
+    feedback.cancelacion();
+    anunciar(t('Formulario limpio'));
+    bitacora('orden', modo, t('Formulario limpio'));
+    activar('evento_id');
+  }
+  $('#fm-limpiar').addEventListener('click', limpiar);
+  $('#fm-otro').addEventListener('click', async () => {
+    $('#fm-ok').classList.add('hidden');
+    form.classList.remove('hidden');
+    const ev = selEvento.value;
+    await limpiar();
+    await escribir('evento_id', ev); estable.evento_id = ev;
+    enfocar('nombres');
+  });
+
+  // ------------------------------------------------------------------
+  //  Panel de pruebas (simulación de fallos con el MISMO código)
+  // ------------------------------------------------------------------
+  function vozDePrueba() {
+    if (modo !== 'voz') { vozSimulada = true; cambiarModo('voz', 'manual-voz'); }
+    vozSimulada = true;
+    pintarModo();
+  }
+  $$('[data-sim]').forEach((b) => b.addEventListener('click', async () => {
+    const s = b.dataset.sim!;
+    bitacora('sistema', 'prueba', `${t('Simulación')}: ${b.textContent!.trim()}`);
+    vozDePrueba();
+    if (s === 'permiso') manejarErrorVoz('not-allowed');
+    if (s === 'sin-microfono') manejarErrorVoz('audio-capture');
+    if (s === 'sin-conexion') manejarErrorVoz('network');
+    if (s === 'sin-soporte') degradar('sin-soporte');
+    if (s === 'ruido-ambiente') {
+      ruidoSimuladoHasta = Date.now() + 5000;
+      ultimoResultado = Date.now() - U.ruidoMs - 100;
+      ruidoDesde = Date.now() - U.ruidoMs - 100;
+      const id = window.setInterval(() => { if (Date.now() > ruidoSimuladoHasta) { clearInterval(id); if (!medidor) pintarRuido(-1); } else pintarRuido(85); }, 200);
+    }
+    if (s === 'silencio') { manejarErrorVoz('no-speech'); setTimeout(() => manejarErrorVoz('no-speech'), 700); }
+    if (s === 'ruido') {
+      activar(leer('apellidos') ? 'telefono' : 'apellidos');
+      await procesarVoz('a pellí dos qui es pe', 0.38);
+      setTimeout(() => procesarVoz('kis pe bal des', 0.31), 900);
+    }
+    if (s === 'conflicto') {
+      // La persona dice «categoría jugador» y casi al mismo tiempo toca «Delegado»
+      await procesarVoz('categoría jugador', 0.93);
+      setTimeout(() => radios.find((r) => r.value === 'delegado')!.click(), 700);
+    }
+  }));
+  $('#fm-sim-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const inp = $<HTMLInputElement>('#fm-sim-texto');
+    if (!inp.value.trim()) return;
+    vozDePrueba();
+    bitacora('sistema', 'prueba', `${t('Dictado simulado')}: «${inp.value.trim()}»`);
+    procesarVoz(inp.value, 0.92);
+    inp.value = '';
+  });
+  $('#fm-log-csv').addEventListener('click', () => {
+    if (!registro.length) return toast(t('La bitácora está vacía'), 'error');
+    descargarCSV(`bitacora_voz_teclado_${hoyISO()}.csv`, [['Hora', 'Tipo', 'Canal', 'Modo', 'Detalle', 'Datos conservados'].map(t), ...registro.map((l) => [l.hora, t(l.tipo), l.canal.split('+').map(t).join(' + '), t(l.modo), t(l.detalle), l.datos])]);
+    toast(t('Bitácora exportada'), 'ok', false);
+  });
+  $('#fm-log-borrar').addEventListener('click', () => { registro = []; sessionStorage.removeItem(K_LOG); pintarLog(); feedback.cancelacion(); });
+
+  // ------------------------------------------------------------------
+  //  Arranque
+  // ------------------------------------------------------------------
+  (async () => {
+    $('#st-soporte').textContent = t(SR ? '✓ Disponible' : '✗ No disponible');
+    // Chrome no reconoce quechua por voz: la interfaz cambia de idioma, el dictado sigue en castellano
+    if (idioma() !== 'es') $('#fm-aviso-idioma').classList.remove('hidden');
+    pintarRed();
+    pintarModo();
+    pintarLog();
+    activar('evento_id');
+    try {
+      const p = await (navigator.permissions as any)?.query({ name: 'microphone' });
+      if (p) { pintarPermiso(p.state); p.onchange = () => pintarPermiso(p.state); }
+    } catch { pintarPermiso('prompt'); }
+    await cargarEventos();
+    await restaurarBorrador();
+    guardarBorrador();
+    if (!SR) {
+      $('#fm-btn-voz').setAttribute('aria-disabled', 'true');
+      $('#fm-btn-voz').title = t('Tu navegador no permite dictar');
+      bitacora('sistema', 'sistema', `R1: ${t('Tu navegador no permite dictar')}`);
+    }
+  })();
+</script>

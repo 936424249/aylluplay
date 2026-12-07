@@ -1,0 +1,127 @@
+---
+// =====================================================================
+//  Grabadora de la prueba Think-Aloud (Actividad 26)
+//  Se abre en una ventana aparte para que la grabación NO se corte al
+//  cambiar de página en AylluPlay. Graba la pantalla (o la pestaña) y el
+//  micrófono a la vez y descarga un archivo .webm por participante.
+//  También guarda las marcas de tiempo de cada tarea (inicio, fin, notas).
+// =====================================================================
+import '../styles/global.css';
+import ThemeHead from '../components/ThemeHead.astro';
+import Icon from '../components/Icon.astro';
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>Grabadora · AylluPlay</title>
+    <ThemeHead />
+  </head>
+  <body class="min-h-screen p-5">
+    <main id="contenido" class="mx-auto max-w-md space-y-4">
+      <h1 class="card-title"><Icon name="record" class="w-6 h-6 text-rose-500" /><span data-i18n>Grabadora de la prueba</span> · <span id="g-part" data-no-traducir></span></h1>
+      <ol class="list-decimal space-y-1 pl-5 text-sm text-slate-600 dark:text-slate-300">
+        <li data-i18n>Pulsa «Iniciar grabación» y elige la pestaña o la pantalla donde está AylluPlay.</li>
+        <li data-i18n>Acepta el permiso del micrófono para que se escuche lo que dice la persona.</li>
+        <li data-i18n>Deja esta ventana abierta (puedes minimizarla) hasta terminar la sesión.</li>
+      </ol>
+      <div class="card p-5 text-center">
+        <p id="g-estado" class="text-sm font-semibold text-slate-500" aria-live="polite" data-i18n>Lista para grabar</p>
+        <p id="g-reloj" class="mt-1 font-mono text-4xl font-extrabold tabular-nums text-navy-900 dark:text-white">00:00</p>
+        <div class="mt-4 flex justify-center gap-2">
+          <button id="g-iniciar" class="btn-danger"><Icon name="record" class="w-4 h-4" /><span data-i18n>Iniciar grabación</span></button>
+          <button id="g-detener" class="btn-navy hidden"><Icon name="stop" class="w-4 h-4" /><span data-i18n>Detener y descargar</span></button>
+        </div>
+        <label class="mt-4 flex items-center justify-center gap-2 text-sm"><input id="g-mic" type="checkbox" checked class="h-4 w-4 accent-brand-500" /><span data-i18n>Incluir micrófono (voz del participante)</span></label>
+      </div>
+      <section class="card p-4">
+        <h2 class="mb-2 text-sm font-bold" data-i18n>Marcas de tiempo de la sesión</h2>
+        <ul id="g-marcas" class="max-h-56 space-y-1 overflow-y-auto text-xs text-slate-600 dark:text-slate-300" data-no-traducir></ul>
+        <button id="g-csv" class="btn-outline btn-sm mt-3"><Icon name="download" class="w-4 h-4" /><span data-i18n>Descargar marcas (CSV)</span></button>
+      </section>
+      <p class="hint" data-i18n>El video queda en tu carpeta de Descargas. Si tu navegador no permite grabar, usa Xbox Game Bar (Win + Alt + R) u OBS Studio.</p>
+    </main>
+    <script>
+      import { iniciarSelectorIdioma, t } from '../lib/i18n';
+      import { descargarCSV, hoyISO, toast } from '../lib/ui';
+      import { mmss } from '../lib/usabilidad';
+      import { feedback } from '../lib/feedback';
+      iniciarSelectorIdioma();
+
+      const part = new URLSearchParams(location.search).get('p') ?? 'P';
+      document.getElementById('g-part')!.textContent = part;
+      const $ = (id: string) => document.getElementById(id)!;
+      let rec: MediaRecorder | null = null;
+      let trozos: Blob[] = [];
+      let t0 = 0, tic = 0;
+      const marcas: { seg: number; evento: string; detalle: string }[] = [];
+
+      const marcar = (evento: string, detalle = '') => {
+        const seg = t0 ? Math.round((Date.now() - t0) / 1000) : 0;
+        marcas.push({ seg, evento, detalle });
+        const li = document.createElement('li');
+        li.textContent = `${mmss(seg)} · ${evento}${detalle ? ' · ' + detalle : ''}`;
+        $('g-marcas').prepend(li);
+      };
+
+      if ('BroadcastChannel' in window) {
+        new BroadcastChannel('ap-ux').onmessage = (e) => {
+          const m = e.data;
+          const nombres: Record<string, string> = { 'tarea-inicio': 'Inicio de tarea', 'tarea-fin': 'Fin de tarea', nota: 'Nota', pausa: 'Pausa', continuar: 'Continúa', 'sesion-fin': 'Fin de sesión' };
+          marcar(nombres[m.tipo] ?? m.tipo, [m.tarea, m.estado, m.seg !== undefined ? `${m.seg} s` : '', m.texto].filter(Boolean).join(' · '));
+          if (m.tipo === 'sesion-fin' && rec?.state === 'recording') toast(t('La sesión terminó. Puedes detener la grabación.'), 'info');
+        };
+      }
+
+      async function iniciar() {
+        try {
+          const pantalla = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 24 }, audio: true });
+          const pistas = [...pantalla.getVideoTracks()];
+          const ctx = new AudioContext();
+          const destino = ctx.createMediaStreamDestination();
+          if (pantalla.getAudioTracks().length) ctx.createMediaStreamSource(new MediaStream(pantalla.getAudioTracks())).connect(destino);
+          if (($('g-mic') as HTMLInputElement).checked) {
+            try {
+              const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+              ctx.createMediaStreamSource(mic).connect(destino);
+            } catch { toast(t('No se pudo usar el micrófono: la grabación tendrá solo pantalla'), 'error'); }
+          }
+          pistas.push(...destino.stream.getAudioTracks());
+          const flujo = new MediaStream(pistas);
+          const tipo = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((x) => MediaRecorder.isTypeSupported(x)) ?? '';
+          rec = new MediaRecorder(flujo, tipo ? { mimeType: tipo } : undefined);
+          trozos = [];
+          rec.ondataavailable = (e) => e.data.size && trozos.push(e.data);
+          rec.onstop = () => {
+            flujo.getTracks().forEach((x) => x.stop()); pantalla.getTracks().forEach((x) => x.stop());
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob(trozos, { type: 'video/webm' }));
+            a.download = `AylluPlay_ThinkAloud_${part}_${hoyISO()}.webm`;
+            a.click();
+            clearInterval(tic);
+            $('g-estado').textContent = t('Grabación guardada en Descargas');
+            $('g-iniciar').classList.remove('hidden'); $('g-detener').classList.add('hidden');
+            marcar('Fin de grabación');
+            feedback.exito();
+          };
+          pantalla.getVideoTracks()[0].addEventListener('ended', () => rec?.state === 'recording' && rec.stop());
+          rec.start(1000);
+          t0 = Date.now();
+          marcar('Inicio de grabación', part);
+          tic = window.setInterval(() => ($('g-reloj').textContent = mmss(Math.round((Date.now() - t0) / 1000))), 500);
+          $('g-estado').textContent = t('Grabando pantalla y voz…');
+          $('g-iniciar').classList.add('hidden'); $('g-detener').classList.remove('hidden');
+          feedback.tic();
+        } catch {
+          $('g-estado').textContent = t('No se inició la grabación (permiso cancelado o navegador sin soporte).');
+          feedback.error();
+        }
+      }
+      $('g-iniciar').addEventListener('click', iniciar);
+      $('g-detener').addEventListener('click', () => rec?.state === 'recording' && rec.stop());
+      $('g-csv').addEventListener('click', () => descargarCSV(`marcas_${part}_${hoyISO()}.csv`, [['Segundo', 'Minuto', 'Evento', 'Detalle'], ...marcas.map((m) => [m.seg, mmss(m.seg), m.evento, m.detalle])]));
+      window.addEventListener('beforeunload', (e) => { if (rec?.state === 'recording') e.preventDefault(); });
+    </script>
+  </body>
+</html>

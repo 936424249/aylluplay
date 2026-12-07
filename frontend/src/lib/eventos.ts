@@ -1,3 +1,4 @@
+import { contenido } from './contenido';
 import { icon } from './icons';
 import { imagenUrl, sesion } from './api';
 import { t } from './i18n';
@@ -60,12 +61,12 @@ export function tarjetaEvento(e: Evento) {
       <div class="absolute bottom-3 left-3">${badgeTipo(e.tipo)}</div>
     </div>
     <div class="flex flex-1 flex-col p-4">
-      <h3 class="text-lg leading-snug font-extrabold text-navy-900 dark:text-white">${esc(e.nombre)}</h3>
-      <p class="mt-1 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">${esc(e.descripcion)}</p>
+      <h3 class="text-lg leading-snug font-extrabold text-navy-900 dark:text-white">${esc(contenido(e.nombre))}</h3>
+      <p class="mt-1 line-clamp-2 text-sm text-slate-500 dark:text-slate-400">${esc(contenido(e.descripcion))}</p>
       <ul class="mt-3 space-y-1.5 text-sm text-slate-600 dark:text-slate-300">
         <li class="flex items-center gap-2">${icon('calendar', 'w-4 h-4 text-slate-400')}${esc(rangoFechas(e.fecha_inicio, e.fecha_fin))}</li>
         <li class="flex items-center gap-2">${icon('clock', 'w-4 h-4 text-slate-400')}${hora(e.hora_inicio)} – ${hora(e.hora_fin)}</li>
-        <li class="flex items-center gap-2">${icon('mapPin', 'w-4 h-4 text-slate-400')}<span class="truncate">${esc(e.lugar)}</span></li>
+        <li class="flex items-center gap-2">${icon('mapPin', 'w-4 h-4 text-slate-400')}<span class="truncate">${esc(contenido(e.lugar))}</span></li>
         <li class="flex items-center gap-2">${icon('user', 'w-4 h-4 text-slate-400')}<span class="truncate">${t('Organiza:')} ${esc(e.creador)}</span></li>
       </ul>
       <div class="mt-3">

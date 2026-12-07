@@ -1,0 +1,156 @@
+/* =====================================================================
+   Paleta emocional y Motion Spec de AylluPlay  (Actividades 21 y 22)
+   Objetivos emocionales: CONFIANZA · VELOCIDAD · CALMA
+   - Velocidad: lo que el usuario pide (menús, pestañas, botones) responde
+     en menos de 200 ms, sin esperas artificiales.
+   - Confianza: confirmaciones y alertas entran firmes y estables
+     (desaceleran al asentarse), nunca rebotan ni tiemblan sin motivo.
+   - Calma: las salidas son más rápidas que las entradas (liberan la vista)
+     y todo se apaga si la persona pide "reducir movimiento".
+   Los valores se leen también desde JS en lib/movimiento.ts.
+   ===================================================================== */
+
+:root {
+  /* Duraciones según la magnitud del cambio */
+  --mov-micro: 120ms;   /* botón presionado, check de un campo, interruptor */
+  --mov-corta: 180ms;   /* menú desplegable, pestaña, tooltip, salida de modal */
+  --mov-media: 240ms;   /* modal, aviso (toast), tarjeta de logro */
+  --mov-larga: 300ms;   /* menú lateral (drawer) en móvil */
+
+  /* Curvas de aceleración (cubic-bezier) */
+  --curva-entrada: cubic-bezier(0.2, 0, 0, 1);    /* sale ágil y desacelera al asentarse (lo que aparece) */
+  --curva-salida: cubic-bezier(0.4, 0, 1, 1);     /* arranca suave y acelera al irse (lo que desaparece) */
+  --curva-estandar: cubic-bezier(0.2, 0, 0.2, 1); /* cambios de estado en el mismo lugar (color, borde) */
+
+  /* Distancias de desplazamiento */
+  --mov-desliz: 8px;
+}
+
+/* ---------- 1. Botones: respuesta táctil inmediata ---------- */
+:where(.btn, .btn-primary, .btn-navy, .btn-outline, .btn-outline-brand, .btn-danger, .btn-ghost, .chip-tab, .nav-link) {
+  transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+  transition-duration: var(--mov-micro);
+  transition-timing-function: var(--curva-estandar);
+}
+:where(.btn, .btn-primary, .btn-navy, .btn-outline, .btn-outline-brand, .btn-danger, .btn-ghost, .chip-tab):active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* ---------- 2. Modales (<dialog class="modal">): aparición contenida ---------- */
+dialog.modal {
+  opacity: 0;
+  transform: translateY(var(--mov-desliz)) scale(0.98);
+  transition:
+    opacity var(--mov-corta) var(--curva-salida),
+    transform var(--mov-corta) var(--curva-salida),
+    overlay var(--mov-corta) allow-discrete,
+    display var(--mov-corta) allow-discrete;
+}
+dialog.modal[open] {
+  opacity: 1;
+  transform: none;
+  transition-duration: var(--mov-media);
+  transition-timing-function: var(--curva-entrada);
+}
+@starting-style {
+  dialog.modal[open] { opacity: 0; transform: translateY(var(--mov-desliz)) scale(0.98); }
+}
+dialog.modal::backdrop {
+  opacity: 0;
+  transition: opacity var(--mov-corta) var(--curva-salida), overlay var(--mov-corta) allow-discrete, display var(--mov-corta) allow-discrete;
+}
+dialog.modal[open]::backdrop { opacity: 1; transition-duration: var(--mov-media); }
+@starting-style {
+  dialog.modal[open]::backdrop { opacity: 0; }
+}
+
+/* ---------- 3. Menús desplegables (notificaciones, usuario) ---------- */
+/* Antes aparecían de golpe (display: none → block). Ahora bajan 6 px y se aclaran. */
+#panel-notif, #menu-usuario, [data-desplegable] {
+  transform-origin: top right;
+  transition:
+    opacity var(--mov-corta) var(--curva-entrada),
+    transform var(--mov-corta) var(--curva-entrada),
+    display var(--mov-corta) allow-discrete;
+}
+@starting-style {
+  #panel-notif:not(.hidden), #menu-usuario:not(.hidden), [data-desplegable]:not(.hidden) { opacity: 0; transform: translateY(-6px) scale(0.98); }
+}
+
+/* ---------- 4. Menú lateral (drawer) en móvil ---------- */
+/* Entra desde la izquierda (de donde "vive") desacelerando; sale más rápido. */
+#sidebar { transition: transform var(--mov-larga) var(--curva-entrada) !important; }
+#sidebar.-translate-x-full { transition-duration: var(--mov-media) !important; transition-timing-function: var(--curva-salida) !important; }
+#sidebar-fondo {
+  transition: opacity var(--mov-media) var(--curva-entrada), display var(--mov-media) allow-discrete;
+}
+@starting-style { #sidebar-fondo:not(.hidden) { opacity: 0; } }
+
+/* ---------- 5. Pestañas y paneles: cambio directo, sin parpadeo ---------- */
+[role="tabpanel"]:not([hidden]), .panel-entra {
+  animation: mov-aparecer var(--mov-corta) var(--curva-entrada) both;
+}
+
+/* ---------- 6. Tarjetas de estado y de evento ---------- */
+.card { transition: box-shadow var(--mov-corta) var(--curva-estandar), border-color var(--mov-corta) var(--curva-estandar), transform var(--mov-corta) var(--curva-estandar); }
+a.card:hover, .card[data-clic]:hover { transform: translateY(-2px); }
+.entra-lista > * { animation: mov-aparecer var(--mov-media) var(--curva-entrada) both; }
+.entra-lista > *:nth-child(2) { animation-delay: 30ms; }
+.entra-lista > *:nth-child(3) { animation-delay: 60ms; }
+.entra-lista > *:nth-child(4) { animation-delay: 90ms; }
+.entra-lista > *:nth-child(n + 5) { animation-delay: 120ms; }
+
+/* ---------- 7. Microinteracciones (Actividad 23) ---------- */
+/* Campo válido: aparece un check verde al final del campo */
+.campo-mi { position: relative; }
+.campo-mi > .mi-check {
+  position: absolute; right: 0.75rem; top: 50%; translate: 0 -50%;
+  color: #059669; pointer-events: none; opacity: 0; scale: 0.6;
+  transition: opacity var(--mov-micro) var(--curva-entrada), scale var(--mov-micro) var(--curva-entrada);
+}
+.campo-mi > .input.valido ~ .mi-check { opacity: 1; scale: 1; }
+.campo-mi > .input.valido { padding-right: 2.5rem; }
+
+/* Campo con error al intentar enviar: un solo vaivén corto (no tiembla en bucle) */
+.mi-sacudir { animation: mov-sacudir 300ms var(--curva-estandar); }
+
+/* Mensaje de error: entra deslizando un poco hacia abajo */
+.field-error:not(:empty) { animation: mov-aparecer var(--mov-corta) var(--curva-entrada); }
+
+/* Contador o insignia que cambia de valor: pequeño "pulso" */
+.mi-pulso { animation: mov-pulso 360ms var(--curva-entrada); }
+
+/* Botón que terminó bien: se pinta de verde con un check un instante */
+.mi-exito { background-color: #059669 !important; border-color: #059669 !important; color: #fff !important; }
+.mi-exito svg { animation: mov-aparecer var(--mov-micro) var(--curva-entrada); }
+
+/* Barra de progreso global (sincronía UI–API, Actividad 25) */
+#barra-progreso {
+  position: fixed; inset: 0 0 auto 0; height: 3px; z-index: 120; pointer-events: none;
+  background: linear-gradient(90deg, var(--color-brand-500), var(--color-brand-300));
+  transform-origin: left; transform: scaleX(0); opacity: 0;
+  transition: transform 600ms var(--curva-entrada), opacity var(--mov-corta) var(--curva-salida);
+}
+#barra-progreso.activa { opacity: 1; transform: scaleX(0.7); transition: transform 8s cubic-bezier(0.1, 0.6, 0.2, 1), opacity var(--mov-micro) linear; }
+#barra-progreso.fin { opacity: 0; transform: scaleX(1); transition: transform var(--mov-corta) var(--curva-entrada), opacity var(--mov-media) var(--curva-salida) 120ms; }
+
+/* Banda de conexión (Actividad 24) */
+#banda-conexion { animation: mov-bajar var(--mov-media) var(--curva-entrada); }
+
+@keyframes mov-aparecer { from { opacity: 0; transform: translateY(var(--mov-desliz)); } to { opacity: 1; transform: none; } }
+@keyframes mov-bajar { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
+@keyframes mov-sacudir { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 50% { transform: translateX(4px); } 75% { transform: translateX(-2px); } }
+@keyframes mov-pulso { 0% { transform: scale(1); } 40% { transform: scale(1.25); } 100% { transform: scale(1); } }
+
+/* ---------- 8. Reducir movimiento ---------- */
+/* Respeta la preferencia del sistema operativo y el interruptor de Configuración.
+   Se mantienen los cambios de opacidad (dan lectura visual) pero sin desplazamientos. */
+@media (prefers-reduced-motion: reduce) {
+  :root { --mov-desliz: 0px; }
+  html { scroll-behavior: auto !important; }
+  *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+html.reducir-movimiento { --mov-desliz: 0px; scroll-behavior: auto !important; }
+html.reducir-movimiento *, html.reducir-movimiento *::before, html.reducir-movimiento *::after {
+  animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important;
+}

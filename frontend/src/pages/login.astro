@@ -36,14 +36,6 @@ import Icon from '../components/Icon.astro';
   </form>
 
   <p class="mt-6 text-center text-sm text-slate-600 dark:text-slate-300"><span data-i18n>¿No tienes cuenta?</span> <a href="/registro" class="font-bold text-brand-600 hover:underline dark:text-brand-400" data-i18n>Crea una aquí</a></p>
-
-  <div class="mt-8 rounded-2xl border border-dashed border-slate-300 p-4 dark:border-white/15">
-    <p class="mb-3 flex items-center gap-2 text-xs font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400"><Icon name="info" class="w-4 h-4" /><span data-i18n>Cuentas de prueba</span></p>
-    <div class="grid grid-cols-2 gap-2">
-      <button type="button" class="btn-outline !justify-start text-left" data-demo="admin@aylluplay.pe|Admin123*"><Icon name="shield" class="w-4 h-4 text-brand-500" /><span><b class="block text-xs" data-i18n>Administrador</b><span class="text-[11px] text-slate-500">Admin123*</span></span></button>
-      <button type="button" class="btn-outline !justify-start text-left" data-demo="usuario@aylluplay.pe|Usuario123*"><Icon name="user" class="w-4 h-4 text-brand-500" /><span><b class="block text-xs" data-i18n>Usuario</b><span class="text-[11px] text-slate-500">Usuario123*</span></span></button>
-    </div>
-  </div>
 </AuthLayout>
 
 <script>
@@ -64,21 +56,11 @@ import Icon from '../components/Icon.astro';
     a.textContent = t(msg);
     a.className = `mt-5 rounded-xl border px-4 py-3 text-sm font-medium ${tipo === 'error' ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300' : 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300'}`;
   };
-  if (qs('expirada')) alerta('Tu sesión expiró. Vuelve a iniciar sesión.', 'info');
+  if (qs('expirada')) alerta('Por seguridad cerramos tu sesión tras un tiempo sin uso. Ingresa de nuevo y continúa donde te quedaste.', 'info');
   if (qs('registrado')) alerta('Cuenta creada. Ya puedes iniciar sesión.', 'info');
 
   const recordado = localStorage.getItem('ap_recordar');
   if (recordado) { (form.email as HTMLInputElement).value = recordado; $<HTMLInputElement>('#recordar').checked = true; }
-
-  document.querySelectorAll<HTMLButtonElement>('[data-demo]').forEach((b) =>
-    b.addEventListener('click', () => {
-      const [e, p] = b.dataset.demo!.split('|');
-      (form.email as HTMLInputElement).value = e;
-      (form.password as HTMLInputElement).value = p;
-      v.limpiar();
-      form.requestSubmit();
-    }),
-  );
 
   $('#btn-olvido').addEventListener('click', () =>
     alerta('Por seguridad, solicita el restablecimiento de tu contraseña al administrador del sistema (admin@aylluplay.pe).', 'info'));

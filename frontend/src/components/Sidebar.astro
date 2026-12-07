@@ -11,9 +11,15 @@ const items = [
   { id: 'calendario', href: '/calendario', label: 'Calendario', icon: 'calendarPlus', avanzado: true },
   { id: 'resultados', href: '/resultados', label: 'Resultados y reportes', icon: 'trophy', avanzado: true },
   { id: 'reclamos', href: '/reclamos', label: 'Reclamos y observaciones', icon: 'message' },
-  { id: 'laboratorio', href: '/laboratorio', label: 'Laboratorio multimodal', icon: 'bell', avanzado: true },
   { id: 'usuarios', href: '/usuarios', label: 'Usuarios', icon: 'shield', admin: true },
   { id: 'configuracion', href: '/configuracion', label: 'Configuración', icon: 'settings' },
+];
+// [Norman · Visceral] Las herramientas de laboratorio y pruebas se separan en su propio grupo,
+// con letra más pequeña: el menú principal queda limpio y con jerarquía clara.
+const herramientas = [
+  { id: 'multimodal', href: '/inscripcion-multimodal', label: 'Inscripción por voz o teclado', icon: 'mic' },
+  { id: 'laboratorio', href: '/laboratorio', label: 'Laboratorio multimodal', icon: 'bell' },
+  { id: 'pruebas', href: '/pruebas-usabilidad', label: 'Pruebas con usuarios', icon: 'clipboard' },
 ];
 const sub = Astro.url.pathname;
 ---
@@ -41,6 +47,14 @@ const sub = Astro.url.pathname;
     ))}
     <!-- Modo fácil: atajo directo a lo que más usa un vecino -->
     <a href="/participantes?mias=1" class="nav-link solo-usuario"><Icon name="idCard" class="w-5 h-5 shrink-0" /><span class="flex-1" data-i18n>Mis inscripciones</span></a>
+    <div class:list={['mt-5 border-t border-white/10 pt-4', { avanzado: !herramientas.some((h) => h.id === activo) }]}>
+      <p class="mb-2 px-4 text-[11px] font-bold tracking-widest text-white/50 uppercase" data-i18n>Laboratorio y pruebas</p>
+      {herramientas.map((it) => (
+        <a href={it.href} class:list={['nav-link !py-2 text-sm', { activo: activo === it.id }]} aria-current={activo === it.id ? 'page' : undefined}>
+          <Icon name={it.icon} class="w-4 h-4 shrink-0" /><span class="flex-1" data-i18n>{it.label}</span>
+        </a>
+      ))}
+    </div>
   </nav>
   <p class="solo-facil mx-4 mb-4 rounded-xl bg-white/10 px-4 py-3 text-sm leading-snug text-white/90"><span data-i18n>¿Buscas más opciones?</span> <button type="button" class="font-bold text-brand-300 underline" data-modo-facil><span data-i18n>Activa el modo completo</span></button></p>
 

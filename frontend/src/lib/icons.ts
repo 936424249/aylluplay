@@ -66,7 +66,27 @@ const P: Record<string, string> = {
   whatsapp: '<path d="M3.5 20.5l1.3-4.3A8.6 8.6 0 1 1 8 19.3l-4.5 1.2z"/><path d="M9 8.5c0 3.5 2.7 6.5 6.5 6.5l1-1.6-2-1-1 .9c-1.3-.5-2.3-1.5-2.8-2.8l.9-1-1-2L9 8.5z"/>',
   idCard: '<rect x="2.5" y="4.5" width="19" height="15" rx="2.5"/><circle cx="8.5" cy="11" r="2.2"/><path d="M5.5 16.5c.5-1.6 1.6-2.4 3-2.4s2.5.8 3 2.4M14.5 10h4.5M14.5 13.5h3"/>',
   contraste: '<circle cx="12" cy="12" r="9.5"/><path d="M12 2.5a9.5 9.5 0 0 1 0 19z" fill="currentColor"/>',
+  // ---- Actividad 16: entrada por voz / teclado ----
+  mic: '<rect x="9" y="2.5" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3.5M8.5 21.5h7"/>',
+  micOff: '<path d="M3 3l18 18M9 9v2a3 3 0 0 0 5.1 2.1M15 9.3V5.5a3 3 0 0 0-5.7-1.3"/><path d="M5 11a7 7 0 0 0 11.2 5.6M19 11a7 7 0 0 1-.6 2.8M12 18v3.5M8.5 21.5h7"/>',
+  keyboard: '<rect x="2" y="5" width="20" height="14" rx="2.5"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M10 13h.01M14 13h.01M18 13h.01M7.5 16.5h9"/>',
+  hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12M11 11.5V4a1.5 1.5 0 0 1 3 0v7.5M14 11V5.5a1.5 1.5 0 0 1 3 0V14"/><path d="M17 9.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-1.5a6 6 0 0 1-4.6-2.2L3.6 15.9a1.6 1.6 0 0 1 2.3-2.2L8 15.5"/>',
+  waves: '<path d="M2 12h2M6 8v8M10 5v14M14 8v8M18 10v4M22 12h0"/>',
   door: '<path d="M14 3h5v18h-5M10 17l5-5-5-5M15 12H3"/>',
+  // ---- Actividades 19 a 27 ----
+  wifi: '<path d="M2 8.8a15 15 0 0 1 20 0M5 12.6a10 10 0 0 1 14 0M8.5 16.3a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/>',
+  wifiOff: '<path d="M3 3l18 18M8.5 16.3a5 5 0 0 1 6.2-.7M5 12.6a10 10 0 0 1 4.4-2.5M14 9.8a10 10 0 0 1 5 2.8M2 8.8a15 15 0 0 1 4.3-2.9M10.5 4.6A15 15 0 0 1 22 8.8"/><circle cx="12" cy="19.5" r="1" fill="currentColor"/>',
+  server: '<rect x="3" y="3.5" width="18" height="7" rx="2"/><rect x="3" y="13.5" width="18" height="7" rx="2"/><path d="M7 7h.01M7 17h.01M11 7h6M11 17h6"/>',
+  compass: '<circle cx="12" cy="12" r="9.5"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
+  timer: '<circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M9.5 2.5h5M19 6l1.5-1.5"/>',
+  record: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="4.5" fill="currentColor"/>',
+  stop: '<rect x="5.5" y="5.5" width="13" height="13" rx="2"/>',
+  play: '<path d="M7 4.5v15l12-7.5z"/>',
+  smile: '<circle cx="12" cy="12" r="9.5"/><path d="M8 14.5a5 5 0 0 0 8 0M9 9.5h.01M15 9.5h.01"/>',
+  clipboard: '<rect x="5" y="4" width="14" height="17.5" rx="2"/><path d="M9 2.5h6v3H9zM8.5 11h7M8.5 15h5"/>',
+  note: '<path d="M4 4h16v11l-5 5H4z"/><path d="M15 20v-5h5M8 9h8M8 13h5"/>',
+  sparkles: '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>',
+  upload2: '<path d="M12 16V4M7.5 8.5 12 4l4.5 4.5M4 20h16"/>',
 };
 
 export type IconName = keyof typeof P;
@@ -74,4 +94,4 @@ export type IconName = keyof typeof P;
 export function icon(name: string, cls = 'w-5 h-5'): string {
   const body = P[name] ?? P.info;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" class="${cls}" aria-hidden="true">${body}</svg>`;
-}
+};

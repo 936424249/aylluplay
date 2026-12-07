@@ -1,16 +1,25 @@
 // =====================================================================
-//  Idiomas de AylluPlay: Español (es) y Quechua chanka – Runasimi (qu)
-//  Diccionarios: src/i18n/es.json y src/i18n/qu.json (misma estructura de claves)
-//  ⚠ Traducciones de referencia: validarlas con un hablante de quechua.
+//  Idiomas de AylluPlay: Español (es), Quechua chanka – Runasimi (qu) e Inglés (en)
+//  Diccionarios por clave:   src/i18n/es.json · qu.json · en.json (misma estructura)
+//  Diccionarios por texto:   src/i18n/qu-extra.json · en-extra.json ("texto en español" → traducción)
+//  ⚠ Traducciones de referencia: validarlas con hablantes nativos.
 // =====================================================================
-export type Idioma = 'es' | 'qu';
+export type Idioma = 'es' | 'qu' | 'en';
+type Destino = Exclude<Idioma, 'es'>;
 const K = 'ap_idioma';
+export const IDIOMAS: Record<Idioma, { nombre: string; lang: string }> = {
+  es: { nombre: 'Español', lang: 'es' },
+  qu: { nombre: 'Runasimi', lang: 'qu' },
+  en: { nombre: 'English', lang: 'en' },
+};
 
 import es from '../i18n/es.json';
 import qu from '../i18n/qu.json';
-// Diccionario ampliado: "texto en español" → "texto en quechua" (toda la interfaz, alertas y mensajes del servidor).
+import en from '../i18n/en.json';
+// Diccionarios ampliados: "texto en español" → traducción (toda la interfaz, alertas y mensajes del servidor).
 // Las claves con {n}, {x}… son plantillas para textos con números o nombres.
 import quExtra from '../i18n/qu-extra.json';
+import enExtra from '../i18n/en-extra.json';
 
 type Dic = { [k: string]: string | Dic };
 
@@ -26,13 +35,19 @@ function aplanar(o: Dic, pre = ''): Record<string, string> {
   return r;
 }
 const ES_PLANO = aplanar(es as Dic);
-const QU_PLANO = aplanar(qu as Dic);
+const PLANOS: Record<Destino, Record<string, string>> = { qu: aplanar(qu as Dic), en: aplanar(en as Dic) };
+const EXTRAS: Record<Destino, Record<string, string>> = { qu: quExtra as Record<string, string>, en: enExtra as Record<string, string> };
 
-/** Texto en español → texto en quechua (se emparejan por la misma clave en ambos JSON) */
-export const QU: Record<string, string> = {
-  ...Object.fromEntries(Object.entries(ES_PLANO).filter(([k]) => QU_PLANO[k]).map(([k, v]) => [v, QU_PLANO[k]])),
-  ...Object.fromEntries(Object.entries(quExtra as Record<string, string>).filter(([k]) => !k.startsWith('_') && !k.includes('{'))),
-};
+/** Texto en español → traducción (se emparejan por la misma clave en ambos JSON + el diccionario ampliado) */
+function construir(d: Destino): Record<string, string> {
+  return {
+    ...Object.fromEntries(Object.entries(ES_PLANO).filter(([k]) => PLANOS[d][k]).map(([k, v]) => [v, PLANOS[d][k]])),
+    ...Object.fromEntries(Object.entries(EXTRAS[d]).filter(([k]) => !k.startsWith('_') && !k.includes('{'))),
+  };
+}
+export const QU: Record<string, string> = construir('qu');
+export const EN: Record<string, string> = construir('en');
+const DIC: Record<Destino, Record<string, string>> = { qu: QU, en: EN };
 
 // {n},{a},{b},{c},{g} = número · {p} = porcentaje · {f} = fecha dd/mm/aaaa · {x},{e} = cualquier texto
 const COMODIN: Record<string, string> = {
@@ -40,33 +55,37 @@ const COMODIN: Record<string, string> = {
   p: '(\\d+%)', f: '(\\d{2}/\\d{2}/\\d{4})', h: '(\\d{2}/\\d{2}/\\d{4})', i: '(\\d{2}/\\d{2}/\\d{4})',
 };
 /** Plantillas: "{n} / {m} personas" → /^(.+?) \/ (.+?) personas$/ */
-const PLANTILLAS = Object.entries(quExtra as Record<string, string>)
-  .filter(([k]) => k.includes('{'))
-  .map(([k, v]) => {
-    const nombres: string[] = [];
-    const rx = new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (_, n) => { nombres.push(n); return COMODIN[n] ?? '(.+?)'; }) + '$');
-    return { rx, nombres, qu: v };
-  });
+function plantillas(d: Destino) {
+  return Object.entries(EXTRAS[d])
+    .filter(([k]) => k.includes('{') && !k.startsWith('_'))
+    .map(([k, v]) => {
+      const nombres: string[] = [];
+      const rx = new RegExp('^' + k.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\{(\w+)\}/g, (_, n) => { nombres.push(n); return COMODIN[n] ?? '(.+?)'; }) + '$');
+      return { rx, nombres, txt: v };
+    });
+}
+const PLANTILLAS: Record<Destino, ReturnType<typeof plantillas>> = { qu: plantillas('qu'), en: plantillas('en') };
 
-function traducirTexto(es: string): string | null {
-  const directo = QU[es];
+function traducirTexto(es: string, d: Idioma = idioma()): string | null {
+  if (d === 'es') return null;
+  const directo = DIC[d][es];
   if (directo) return directo;
-  for (const p of PLANTILLAS) {
+  for (const p of PLANTILLAS[d]) {
     const m = es.match(p.rx);
-    if (m) return p.nombres.reduce((acc, n, i) => acc.replace(`{${n}}`, QU[m[i + 1]] ?? m[i + 1]), p.qu);
+    if (m) return p.nombres.reduce((acc, n, i) => acc.replace(`{${n}}`, DIC[d][m[i + 1]] ?? m[i + 1]), p.txt);
   }
   return null;
 }
 
 /** Traducción por clave del diccionario, ej. tk('menu.inicio') */
-export const tk = (clave: string) => (idioma() === 'qu' ? QU_PLANO[clave] : ES_PLANO[clave]) ?? ES_PLANO[clave] ?? clave;
+export const tk = (clave: string) => { const d = idioma(); return (d === 'es' ? ES_PLANO[clave] : PLANOS[d][clave]) ?? ES_PLANO[clave] ?? clave; };
 
 export function idioma(): Idioma {
-  try { return localStorage.getItem(K) === 'qu' ? 'qu' : 'es'; } catch { return 'es'; }
+  try { const v = localStorage.getItem(K); return v === 'qu' || v === 'en' ? v : 'es'; } catch { return 'es'; }
 }
 
 /** Traduce un texto en español al idioma activo (si no hay traducción, lo deja en español) */
-export const t = (es: string) => (idioma() === 'qu' ? traducirTexto(es) ?? es : es);
+export const t = (es: string) => (idioma() === 'es' ? es : traducirTexto(es) ?? es);
 
 /** Primer nodo de texto con contenido dentro del elemento (para no borrar íconos) */
 function nodoTexto(el: HTMLElement): Text | null {
@@ -90,14 +109,15 @@ export function traducirPagina(root: ParentNode = document) {
   });
   root.querySelectorAll<HTMLElement>('[data-i18n-html]').forEach((el) => {
     if (el.dataset.esHtml === undefined) el.dataset.esHtml = el.innerHTML.trim();
-    el.innerHTML = idioma() === 'qu' ? QU[el.dataset.esHtml] ?? el.dataset.esHtml : el.dataset.esHtml;
+    const d = idioma();
+    el.innerHTML = d === 'es' ? el.dataset.esHtml : DIC[d][el.dataset.esHtml] ?? el.dataset.esHtml;
   });
   root.querySelectorAll<HTMLInputElement>('[data-i18n-ph]').forEach((el) => {
     if (el.dataset.esPh === undefined) el.dataset.esPh = el.placeholder;
     el.placeholder = t(el.dataset.esPh);
   });
-  document.documentElement.lang = idioma() === 'qu' ? 'qu' : 'es';
-  if (idioma() === 'qu') { traducirTodo(root); observar(); }
+  document.documentElement.lang = IDIOMAS[idioma()].lang;
+  if (idioma() !== 'es') { traducirTodo(root); observar(); }
 }
 
 // ---------- Traducción automática de TODO el texto visible ----------
@@ -114,8 +134,8 @@ function traducirNodoTexto(n: Text) {
   const original = n.textContent ?? '';
   const limpio = original.replace(/\s+/g, ' ').trim();
   if (!limpio || !/[A-Za-zÁÉÍÓÚáéíóúñÑ]/.test(limpio)) return;
-  const qu = traducirTexto(limpio);
-  if (qu && qu !== limpio) n.textContent = original.replace(original.trim(), qu);
+  const tr = traducirTexto(limpio);
+  if (tr && tr !== limpio) n.textContent = original.replace(original.trim(), tr);
 }
 
 function traducirElemento(el: Element) {
@@ -123,8 +143,8 @@ function traducirElemento(el: Element) {
   for (const a of ATRIBUTOS) {
     const v = el.getAttribute(a);
     if (!v) continue;
-    const qu = traducirTexto(v.trim());
-    if (qu && qu !== v) el.setAttribute(a, qu);
+    const tr = traducirTexto(v.trim());
+    if (tr && tr !== v) el.setAttribute(a, tr);
   }
 }
 

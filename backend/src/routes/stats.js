@@ -1,3 +1,4 @@
+import { respuestaLocalizada } from '../services/traduccion.js';
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -22,10 +23,24 @@ r.get('/', async (req, res) => {
     req.user.rol === 'admin'
       ? "SELECT COUNT(*) reclamos FROM reclamos WHERE estado IN ('pendiente','en_revision')"
       : "SELECT COUNT(*) reclamos FROM reclamos WHERE estado IN ('pendiente','en_revision') AND usuario_id = ?", [req.user.id]);
+  // [Norman · Reflexivo] "Tu huella en la comunidad": lo que la persona logró con su trabajo
+  const [h] = await query(
+    `SELECT
+       (SELECT COUNT(*) FROM eventos WHERE creado_por = ? AND estado <> 'borrador') mis_eventos,
+       (SELECT COUNT(*) FROM eventos WHERE creado_por = ? AND estado = 'finalizado') mis_finalizados,
+       (SELECT COUNT(*) FROM participantes p JOIN eventos ev ON ev.id = p.evento_id
+          WHERE ev.creado_por = ? AND p.estado <> 'rechazado') personas_en_mis_eventos,
+       (SELECT COUNT(*) FROM participantes WHERE registrado_por = ? AND estado <> 'rechazado') mis_inscritos,
+       (SELECT COUNT(*) FROM reclamos WHERE usuario_id = ? AND estado = 'resuelto') mis_resueltos`,
+    [req.user.id, req.user.id, req.user.id, req.user.id, req.user.id]);
   res.json({
     total: Number(e.total), activos: Number(e.activos), proximos: Number(e.proximos), finalizados: Number(e.finalizados),
     porTipo: Object.fromEntries(porTipo.map((t) => [t.tipo, Number(t.total)])),
     participantes: Number(participantes), usuarios: Number(usuarios), reclamos: Number(reclamos),
+    huella: {
+      eventos: Number(h.mis_eventos), finalizados: Number(h.mis_finalizados), personas: Number(h.personas_en_mis_eventos),
+      inscritos: Number(h.mis_inscritos), resueltos: Number(h.mis_resueltos),
+    },
   });
 });
 
@@ -65,7 +80,7 @@ r.get('/notificaciones', async (req, res) => {
     [hoyLima(), hoyLima()]);
   const ddmm = (f) => String(f).slice(0, 10).split('-').reverse().join('/');
   prox.forEach((e) => items.push({ texto: `Próximo: ${e.nombre} (${ddmm(e.fecha_inicio)})`, fecha: null, enlace: `/eventos/detalle?id=${e.id}` }));
-  res.json(items);
+  return respuestaLocalizada(req, res, items, 'notificaciones');
 });
 
 export default r;

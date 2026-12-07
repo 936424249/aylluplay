@@ -1,0 +1,40 @@
+---
+// Plantilla de las vistas de error (404 y 500) — Actividad 24
+// No depende de la sesión ni de la API: siempre se puede mostrar.
+import '../styles/global.css';
+import ThemeHead from '../components/ThemeHead.astro';
+import PwaHead from '../components/PwaHead.astro';
+import Logo from '../components/Logo.astro';
+import SelectorIdioma from '../components/SelectorIdioma.astro';
+import BotonTema from '../components/BotonTema.astro';
+import { APP } from '../lib/config';
+interface Props { titulo: string }
+const { titulo } = Astro.props;
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{titulo} · {APP.nombre}</title>
+    <ThemeHead />
+    <PwaHead />
+  </head>
+  <body class="min-h-screen">
+    <header class="flex items-center justify-between gap-3 px-4 py-4 sm:px-8">
+      <Logo claro={false} lema={false} size="sm" />
+      <div class="flex items-center gap-2"><SelectorIdioma /><BotonTema /></div>
+    </header>
+    <main id="contenido" class="mx-auto flex w-full max-w-3xl flex-col items-center px-4 pt-4 pb-16 text-center sm:pt-10">
+      <slot />
+    </main>
+    <script>
+      import { iniciarSelectorIdioma } from '../lib/i18n';
+      import { iniciarBotonesTema } from '../lib/tema';
+      import { iniciarSonidoBotones } from '../lib/feedback';
+      iniciarBotonesTema();
+      iniciarSelectorIdioma();
+      iniciarSonidoBotones();
+    </script>
+  </body>
+</html>

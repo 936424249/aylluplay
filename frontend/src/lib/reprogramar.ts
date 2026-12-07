@@ -1,3 +1,4 @@
+import { contenido } from './contenido';
 import { api, ApiError } from './api';
 import { $, toast, conCarga, hoyISO, abrirModal, cerrarModal } from './ui';
 import { Validador, R, type Regla } from './validacion';
@@ -46,7 +47,7 @@ export function abrirReprogramar(ev: { id: number; nombre: string; fecha_inicio:
   const form = $<HTMLFormElement>('#form-reprogramar');
   const g = (n: string) => form.elements.namedItem(n) as HTMLInputElement;
   v!.limpiar();
-  $('#rp-nombre').textContent = ev.nombre;
+  $('#rp-nombre').textContent = contenido(ev.nombre);
   g('fecha_inicio').value = ev.fecha_inicio;
   g('fecha_fin').value = ev.fecha_fin;
   g('hora_inicio').value = ev.hora_inicio.slice(0, 5);

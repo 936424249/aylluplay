@@ -1,3 +1,4 @@
+import { respuestaLocalizada } from '../services/traduccion.js';
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
@@ -12,10 +13,10 @@ r.get('/', async (req, res) => {
   const params = [];
   if (evento_id) { where.push('q.evento_id = ?'); params.push(evento_id); }
   if (q) { where.push('q.nombre LIKE ?'); params.push(`%${q}%`); }
-  res.json(await query(
+  return respuestaLocalizada(req, res, await query(
     `SELECT q.*, e.nombre AS evento,
        (SELECT COUNT(*) FROM participantes p WHERE p.equipo_id = q.id AND p.estado <> 'rechazado') AS integrantes
-     FROM equipos q JOIN eventos e ON e.id = q.evento_id WHERE ${where.join(' AND ')} ORDER BY e.fecha_inicio, q.nombre`, params));
+     FROM equipos q JOIN eventos e ON e.id = q.evento_id WHERE ${where.join(' AND ')} ORDER BY e.fecha_inicio, q.nombre`, params), 'equipos');
 });
 
 r.post('/', async (req, res) => {

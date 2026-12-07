@@ -1,0 +1,242 @@
+---
+// =====================================================================
+//  Panel flotante de la sesión de prueba (Actividades 20, 26 y 27)
+//  Aparece en todas las pantallas mientras haya una sesión activa:
+//  muestra la tarea, mide el tiempo, registra el resultado, toma notas
+//  Think-Aloud, lanza la escala SAM y el cuestionario SUS, y abre la
+//  grabadora de pantalla + voz en una ventana aparte.
+// =====================================================================
+---
+<!-- popover = capa superior: sigue visible y usable aunque haya un modal abierto -->
+<aside id="panel-prueba" popover="manual" style="inset: auto 0.75rem 0.75rem auto; margin: 0;" class="no-print fixed z-[80] hidden w-[min(380px,calc(100vw-1.5rem))] overflow-visible rounded-2xl border-2 border-brand-400 bg-white p-0 text-slate-800 shadow-2xl dark:bg-navy-900 dark:text-slate-100" aria-label="Sesión de prueba de usabilidad"></aside>
+
+<script>
+  import { leer, actualizar, participante, segundos, mmss, uid, type Estado, type Nota } from '../lib/usabilidad';
+  import { abrirSAM, abrirSUS } from '../lib/cuestionarios';
+  import { t } from '../lib/i18n';
+  import { icon } from '../lib/icons';
+  import { esc, toast } from '../lib/ui';
+  import { feedback } from '../lib/feedback';
+  import { animar } from '../lib/movimiento';
+
+  const panel = document.getElementById('panel-prueba')!;
+  const canal = 'BroadcastChannel' in window ? new BroadcastChannel('ap-ux') : null;
+  const K_MIN = 'ap_ux_min';
+  let tic = 0;
+  let detectado = false;
+
+  const marca = (tipo: string, extra: Record<string, unknown> = {}) => canal?.postMessage({ tipo, ts: Date.now(), ...extra });
+
+  function pintar() {
+    const d = leer();
+    const s = d.sesion;
+    clearInterval(tic);
+    if (!s) { ocultar(); return; }
+    const p = participante(d, s.participante);
+    if (!p) { ocultar(); return; }
+    mostrar();
+    const tarea = d.tareas[s.tarea];
+    const min = sessionStorage.getItem(K_MIN) === '1';
+    const cab = `<div class="flex items-center gap-2 border-b border-slate-100 px-4 py-2.5 dark:border-white/10">
+      <span class="flex h-2.5 w-2.5 rounded-full ${s.inicio && !s.pausado ? 'animate-pulse bg-rose-500' : 'bg-slate-300'}"></span>
+      <b class="flex-1 truncate text-sm text-navy-900 dark:text-white"><span data-no-traducir>${esc(p.id)}</span> · ${s.fase === 'tarea' ? `${t('Tarea')} ${s.tarea + 1}/${d.tareas.length}` : s.fase === 'sus' ? t('Cuestionario SUS') : s.fase === 'sam' ? t('Escala SAM') : t('Sesión terminada')}</b>
+      <span id="pp-reloj" class="font-mono text-sm font-bold tabular-nums text-brand-600 dark:text-brand-400">${mmss(segundos(s))}</span>
+      <button type="button" class="btn-ghost !p-1" data-pp="min" aria-label="${min ? t('Mostrar panel') : t('Minimizar panel')}" title="Alt + U">${icon(min ? 'chevronDown' : 'arrowUp', 'w-4 h-4')}</button>
+    </div>`;
+    if (min) { panel.innerHTML = cab; enlazar(); reloj(); return; }
+
+    let cuerpo = '';
+    if (s.fase === 'tarea' && tarea) {
+      cuerpo = `<div class="space-y-3 p-4">
+        <p class="text-xs font-bold tracking-wide text-brand-600 uppercase dark:text-brand-400">${esc(tarea.id)} · ${esc(t(tarea.titulo))}${tarea.flujo ? ` · ${t('Flujo')} ${tarea.flujo}` : ''}</p>
+        <p class="rounded-xl bg-slate-50 p-3 text-[15px] leading-snug text-navy-900 dark:bg-white/5 dark:text-slate-100">${esc(t(tarea.instruccion))}</p>
+        ${!s.inicio
+          ? `<button type="button" class="btn-primary w-full" data-pp="empezar">${icon('play', 'w-4 h-4')}${t('Empezar tarea')}</button>
+             <p class="hint">${t('Pide a la persona que lea la tarea en voz alta y que diga todo lo que piensa mientras la hace.')}</p>`
+          : `<div class="grid grid-cols-3 gap-2">
+              <button type="button" class="btn !bg-emerald-600 !px-2 text-white hover:!bg-emerald-700" data-pp="exito" id="pp-exito">${icon('check', 'w-4 h-4')}${t('Lo logró')}</button>
+              <button type="button" class="btn !bg-amber-500 !px-2 text-white hover:!bg-amber-600" data-pp="ayuda">${icon('hand', 'w-4 h-4')}${t('Con ayuda')}</button>
+              <button type="button" class="btn !bg-rose-600 !px-2 text-white hover:!bg-rose-700" data-pp="fallo">${icon('x', 'w-4 h-4')}${t('No lo logró')}</button>
+            </div>
+            ${detectado ? `<p class="rounded-lg bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300">${t('Se detectó que la acción se guardó. Si la persona terminó, marca «Lo logró».')}</p>` : ''}
+            <div class="flex flex-wrap gap-2">
+              <button type="button" class="btn-outline btn-sm" data-pp="pausa">${icon(s.pausado ? 'play' : 'clock', 'w-4 h-4')}${t(s.pausado ? 'Continuar' : 'Pausar')}</button>
+              <button type="button" class="btn-outline btn-sm" data-pp="nota">${icon('note', 'w-4 h-4')}${t('Anotar hallazgo')}</button>
+              <button type="button" class="btn-outline btn-sm" data-pp="grabar">${icon('record', 'w-4 h-4 text-rose-500')}${t('Grabadora')}</button>
+            </div>
+            <details class="text-xs text-slate-500 dark:text-slate-400"><summary class="cursor-pointer font-semibold">${t('Criterio de éxito y preguntas de apoyo')}</summary>
+              <p class="mt-1"><b>${t('Éxito')}:</b> ${esc(t(tarea.criterio))}</p>
+              <p class="mt-1">${t('Si se queda en silencio:')} «${t('¿Qué estás pensando ahora?')}» · «${t('¿Qué esperas que pase?')}» ${t('(sin dar pistas de dónde hacer clic)')}</p>
+            </details>
+            <form id="pp-nota" class="hidden space-y-2 rounded-xl border border-slate-200 p-3 dark:border-white/10" data-sin-borrador>
+              <div class="grid grid-cols-2 gap-2">
+                <select name="tipo" class="input !py-1.5 text-sm" aria-label="${t('Tipo')}"><option value="duda">${t('Duda')}</option><option value="error">${t('Error')}</option><option value="bloqueo">${t('Bloqueo')}</option><option value="comentario">${t('Comentario')}</option></select>
+                <select name="severidad" class="input !py-1.5 text-sm" aria-label="${t('Severidad')}"><option value="1">${t('1 · Cosmética')}</option><option value="2" selected>${t('2 · Menor')}</option><option value="3">${t('3 · Mayor')}</option><option value="4">${t('4 · Catastrófica')}</option></select>
+              </div>
+              <textarea name="texto" rows="2" class="input text-sm" placeholder="${t('Lo que dijo o hizo. Ej.: «No sé si este ícono es para ver o editar»')}" required></textarea>
+              <div class="flex justify-end gap-2"><button type="button" class="btn-ghost btn-sm" data-pp="nota-x">${t('Cancelar')}</button><button class="btn-primary btn-sm">${icon('save', 'w-4 h-4')}${t('Guardar nota')}</button></div>
+            </form>`}
+        <button type="button" class="w-full text-center text-xs font-semibold text-slate-500 underline dark:text-slate-400" data-pp="terminar">${t('Terminar la sesión')}</button>
+      </div>`;
+    } else if (s.fase === 'sus') {
+      cuerpo = `<div class="space-y-3 p-4"><p class="text-sm">${t('Terminaron las tareas. Falta el cuestionario SUS (10 frases, 2 minutos).')}</p><button type="button" class="btn-primary w-full" data-pp="sus">${icon('clipboard', 'w-4 h-4')}${t('Abrir cuestionario SUS')}</button></div>`;
+    } else if (s.fase === 'sam') {
+      cuerpo = `<div class="space-y-3 p-4"><p class="text-sm">${t('Falta la escala SAM de este flujo.')}</p><button type="button" class="btn-primary w-full" data-pp="sam">${icon('smile', 'w-4 h-4')}${t('Abrir escala SAM')}</button></div>`;
+    } else {
+      cuerpo = `<div class="space-y-3 p-4 text-center"><span class="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">${icon('checkCircle', 'w-7 h-7')}</span>
+        <p class="font-bold">${t('¡Sesión completa! Agradece a la persona por su tiempo.')}</p>
+        <a href="/pruebas-usabilidad#resultados" class="btn-primary w-full">${icon('chart', 'w-4 h-4')}${t('Ver resultados')}</a>
+        <button type="button" class="btn-outline w-full" data-pp="cerrar">${t('Cerrar panel')}</button></div>`;
+    }
+    panel.innerHTML = cab + cuerpo;
+    enlazar();
+    reloj();
+  }
+
+  function ocultar() {
+    panel.classList.add('hidden');
+    try { if (panel.matches(':popover-open')) panel.hidePopover(); } catch {}
+  }
+  function mostrar() {
+    panel.classList.remove('hidden');
+    reubicar();
+  }
+  /** Con un modal abierto el resto de la página queda inerte: el panel se mueve dentro del modal
+   *  (sigue en la capa superior) para que quien modera pueda marcar el resultado sin cerrarlo. */
+  function reubicar() {
+    if (panel.classList.contains('hidden')) return;
+    const modales = [...document.querySelectorAll('dialog')].filter((x) => x.matches(':modal'));
+    const destino = modales.at(-1) ?? document.body;
+    try {
+      if (panel.parentElement !== destino) { if (panel.matches(':popover-open')) panel.hidePopover(); destino.append(panel); }
+      if (!panel.matches(':popover-open')) panel.showPopover();
+    } catch {}
+  }
+  new MutationObserver(() => reubicar()).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['open'] });
+
+  function reloj() {
+    tic = window.setInterval(() => {
+      const el = document.getElementById('pp-reloj');
+      if (el) el.textContent = mmss(segundos(leer().sesion));
+    }, 500);
+  }
+
+  async function terminarTarea(estado: Estado) {
+    const d0 = leer();
+    const s0 = d0.sesion!;
+    const tarea = d0.tareas[s0.tarea];
+    const seg = segundos(s0);
+    marca('tarea-fin', { tarea: tarea.id, estado, seg });
+    detectado = false;
+    const ultima = s0.tarea >= d0.tareas.length - 1;
+    actualizar((d) => {
+      const p = participante(d, s0.participante)!;
+      p.resultados[tarea.id] = { estado, seg };
+      d.sesion = { ...s0, inicio: null, acumulado: 0, pausado: false, fase: tarea.flujo ? 'sam' : ultima ? 'sus' : 'tarea', tarea: tarea.flujo ? s0.tarea : s0.tarea + (ultima ? 0 : 1) };
+    });
+    estado === 'fallo' ? feedback.aviso() : feedback.exito();
+    toast(t(`${tarea.id} registrada: ${estado === 'exito' ? 'lo logró' : estado === 'ayuda' ? 'con ayuda' : 'no lo logró'} en ${seg} s`), 'info', false);
+    pintar();
+    if (tarea.flujo) await pasoSAM();
+  }
+
+  async function pasoSAM() {
+    if (document.getElementById('f-sam')) return; // ya está abierta
+    const d0 = leer();
+    const s0 = d0.sesion!;
+    const tarea = d0.tareas[s0.tarea];
+    if (!tarea?.flujo) return;
+    const r = await abrirSAM({ participante: s0.participante, flujo: tarea.flujo, nombreFlujo: d0.flujos[tarea.flujo] });
+    const ultima = s0.tarea >= d0.tareas.length - 1;
+    actualizar((d) => {
+      if (r) participante(d, s0.participante)!.sam[tarea.flujo!] = r;
+      d.sesion = { ...s0, fase: ultima ? 'sus' : 'tarea', tarea: ultima ? s0.tarea : s0.tarea + 1 };
+    });
+    pintar();
+    if (ultima) await pasoSUS();
+  }
+
+  async function pasoSUS() {
+    if (document.getElementById('f-sus')) return;
+    const s0 = leer().sesion!;
+    const r = await abrirSUS({ participante: s0.participante });
+    if (!r) return; // queda pendiente: el botón sigue en el panel
+    actualizar((d) => { participante(d, s0.participante)!.sus = r; d.sesion = { ...s0, fase: 'fin' }; });
+    marca('sesion-fin');
+    pintar();
+  }
+
+  function enlazar() {
+    panel.querySelectorAll<HTMLElement>('[data-pp]').forEach((b) => b.addEventListener('click', async () => {
+      const acc = b.dataset.pp;
+      const s = leer().sesion!;
+      if (acc === 'min') { sessionStorage.setItem(K_MIN, sessionStorage.getItem(K_MIN) === '1' ? '0' : '1'); pintar(); }
+      if (acc === 'empezar') {
+        const tarea = leer().tareas[s.tarea];
+        actualizar((d) => { d.sesion = { ...s, inicio: Date.now(), acumulado: 0, pausado: false }; });
+        marca('tarea-inicio', { tarea: tarea.id });
+        feedback.tic();
+        if (location.pathname !== tarea.inicio) location.href = tarea.inicio; else pintar();
+      }
+      if (acc === 'pausa') {
+        actualizar((d) => {
+          d.sesion = s.pausado ? { ...s, pausado: false, inicio: Date.now() } : { ...s, pausado: true, acumulado: s.acumulado + (s.inicio ? Date.now() - s.inicio : 0), inicio: Date.now() };
+        });
+        marca(s.pausado ? 'continuar' : 'pausa');
+        pintar();
+      }
+      if (acc === 'exito' || acc === 'ayuda' || acc === 'fallo') await terminarTarea(acc);
+      if (acc === 'nota') { panel.querySelector('#pp-nota')?.classList.remove('hidden'); (panel.querySelector('#pp-nota textarea') as HTMLElement)?.focus(); }
+      if (acc === 'nota-x') panel.querySelector('#pp-nota')?.classList.add('hidden');
+      if (acc === 'grabar') {
+        const w = window.open(`/grabadora?p=${encodeURIComponent(s.participante)}`, 'ap-grabadora', 'width=460,height=640');
+        if (!w) toast(t('Permite las ventanas emergentes para abrir la grabadora'), 'error');
+      }
+      if (acc === 'sam') await pasoSAM();
+      if (acc === 'sus') await pasoSUS();
+      if (acc === 'terminar' || acc === 'cerrar') {
+        if (acc === 'terminar' && !confirm(t('¿Terminar la sesión? Lo registrado hasta ahora se conserva.'))) return;
+        actualizar((d) => { d.sesion = null; });
+        marca('sesion-fin');
+        pintar();
+      }
+    }));
+    panel.querySelector<HTMLFormElement>('#pp-nota')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const f = e.currentTarget as HTMLFormElement;
+      const s = leer().sesion!;
+      const nota: Nota = {
+        id: uid(), tarea: leer().tareas[s.tarea]?.id ?? '', tipo: (f.tipo as HTMLSelectElement).value as Nota['tipo'],
+        severidad: Number((f.severidad as HTMLSelectElement).value), texto: (f.texto as HTMLTextAreaElement).value.trim(),
+        pagina: location.pathname + location.search, seg: segundos(s), mejora: '', aplicada: false,
+      };
+      if (!nota.texto) return;
+      actualizar((d) => participante(d, s.participante)!.notas.push(nota));
+      marca('nota', { texto: nota.texto });
+      toast(t('Hallazgo anotado en la bitácora'), 'info', false);
+      pintar();
+    });
+  }
+
+  // Si la API confirma la acción que la tarea pedía, se sugiere marcar éxito
+  window.addEventListener('api-ok', (e) => {
+    const s = leer().sesion;
+    if (!s?.inicio || s.fase !== 'tarea') return;
+    const tarea = leer().tareas[s.tarea];
+    const { ruta, metodo } = (e as CustomEvent).detail;
+    if (tarea?.detectar && `${metodo} ${ruta}`.startsWith(tarea.detectar)) {
+      detectado = true;
+      pintar();
+      animar(document.getElementById('pp-exito'), 'mi-pulso');
+    }
+  });
+  window.addEventListener('ux-cambio', () => { if (!panel.contains(document.activeElement)) pintar(); });
+  window.addEventListener('storage', (e) => { if (e.key === 'ap_ux') pintar(); });
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && !e.ctrlKey && e.key.toLowerCase() === 'u' && leer().sesion) { e.preventDefault(); sessionStorage.setItem(K_MIN, sessionStorage.getItem(K_MIN) === '1' ? '0' : '1'); pintar(); }
+  });
+  pintar();
+  // al llegar a una página con una fase pendiente, se retoma
+  const s = leer().sesion;
+  if (s?.fase === 'sam') pasoSAM(); else if (s?.fase === 'sus') pasoSUS();
+</script>

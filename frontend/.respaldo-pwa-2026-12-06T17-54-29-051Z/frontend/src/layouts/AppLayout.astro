@@ -1,0 +1,152 @@
+---
+import '../styles/global.css';
+import Sidebar from '../components/Sidebar.astro';
+import Topbar from '../components/Topbar.astro';
+import ThemeHead from '../components/ThemeHead.astro';
+import PanelPrueba from '../components/PanelPrueba.astro';
+import { APP } from '../lib/config';
+interface Props { titulo: string; activo: string; soloAdmin?: boolean }
+const { titulo, activo, soloAdmin = false } = Astro.props;
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>{titulo} · {APP.nombre}</title>
+    <ThemeHead />
+    <script is:inline define:vars={{ soloAdmin }}>
+      // Guardia de sesión y rol (antes de pintar la página)
+      (function () {
+        if (!localStorage.getItem('ap_token')) return location.replace('/login');
+        var u = null;
+        try { u = JSON.parse(localStorage.getItem('ap_usuario') || 'null'); } catch (e) {}
+        document.documentElement.dataset.rol = (u && u.rol) || '';
+        if (soloAdmin && (!u || u.rol !== 'admin')) location.replace('/?sinpermiso=1');
+      })();
+    </script>
+    <style is:global>
+      html:not([data-rol='admin']) .solo-admin { display: none !important; }
+      html[data-rol='admin'] .solo-usuario { display: none !important; }
+    </style>
+  </head>
+  <body class="min-h-screen">
+    <a href="#contenido" class="sr-only z-50 rounded bg-brand-500 px-3 py-2 text-white focus:not-sr-only focus:fixed focus:top-2 focus:left-2">Saltar al contenido</a>
+    <Sidebar activo={activo} />
+    <div class="lg:pl-72">
+      <Topbar ocultarCrear={['inicio', 'eventos'].includes(activo)} />
+      <main id="contenido" class="mx-auto max-w-[1500px] p-4 sm:p-6">
+        <slot />
+      </main>
+    </div>
+    <PanelPrueba />
+    <script>
+  import { notificacion } from '../lib/contenido';
+      import { api, sesion } from '../lib/api';
+      import { iniciarBotonesTema } from '../lib/tema';
+      import { iniciarSelectorIdioma, t } from '../lib/i18n';
+      import { iniciarAltoContraste } from '../lib/accesibilidad';
+      import { iniciarModoFacil } from '../lib/modo';
+      import { iniciarSonidoBotones } from '../lib/feedback';
+      import { iniciarPruebaExpansion } from '../lib/pseudolocalizacion';
+      import { iniciarConexion } from '../lib/conexion';
+      import { iniciarRecuperacion } from '../lib/recuperacion';
+      import { iniciarProgreso } from '../lib/progreso';
+      import { fijarReducirMovimiento, reducirMovimiento, animar } from '../lib/movimiento';
+      import { icon } from '../lib/icons';
+      import { $, esc, iniciales, abrirModal, toast, qs } from '../lib/ui';
+
+      // Los avisos de sincronía y recuperación se activan primero, antes de pedir datos a la API
+      iniciarProgreso();      // Actividad 25: barra de progreso y aviso de demora
+      iniciarRecuperacion();  // Actividad 24: panel 500 / sin respuesta
+      iniciarBotonesTema();
+      iniciarSelectorIdioma();
+      iniciarAltoContraste();
+      iniciarModoFacil();
+      iniciarSonidoBotones();
+      iniciarPruebaExpansion();
+      iniciarConexion();      // Actividad 24: sin red, borradores y envíos pendientes
+
+      // Reducir movimiento (menú "Vista" de la barra superior y Configuración)
+      document.querySelectorAll<HTMLInputElement>('[data-reducir-mov]').forEach((c) => {
+        c.checked = reducirMovimiento();
+        c.addEventListener('change', () => { fijarReducirMovimiento(c.checked); document.querySelectorAll<HTMLInputElement>('[data-reducir-mov]').forEach((o) => (o.checked = c.checked)); });
+      });
+      const u = sesion.usuario();
+      if (u) {
+        $('#u-nombre').textContent = `${u.nombres.split(' ')[0]} ${u.apellidos.split(' ')[0]}`;
+        $('#u-rol').textContent = t(u.rol === 'admin' ? 'Administrador' : 'Organizador');
+        $('#u-email').textContent = u.email;
+        $('#u-avatar').textContent = iniciales(`${u.nombres} ${u.apellidos}`);
+      }
+      if (qs('sinpermiso')) toast('Esa sección es solo para el administrador. Te trajimos al inicio para que sigas trabajando.', 'info');
+      const flash = sessionStorage.getItem('ap_flash');
+      if (flash) { sessionStorage.removeItem('ap_flash'); toast(flash); }
+
+      // Menú lateral en móvil
+      const sb = $('#sidebar'), fondo = $('#sidebar-fondo');
+      const toggleMenu = (abrir: boolean) => { sb.classList.toggle('-translate-x-full', !abrir); fondo.classList.toggle('hidden', !abrir); };
+      $('#btn-menu').addEventListener('click', () => toggleMenu(true));
+      fondo.addEventListener('click', () => toggleMenu(false));
+
+      // Desplegables
+      const desplegable = (btnSel: string, panelSel: string, alAbrir?: () => void) => {
+        const btn = $(btnSel), panel = $(panelSel);
+        btn.addEventListener('click', (e) => {
+          e.stopPropagation();
+          const abrir = panel.classList.contains('hidden');
+          document.querySelectorAll('#panel-notif, #menu-usuario, #panel-vista').forEach((p) => p.classList.add('hidden'));
+          document.querySelectorAll('#btn-notif, #btn-usuario, #btn-vista').forEach((b) => b !== btn && b.setAttribute('aria-expanded', 'false'));
+          panel.classList.toggle('hidden', !abrir);
+          btn.setAttribute('aria-expanded', String(abrir));
+          if (abrir) alAbrir?.();
+        });
+        panel.addEventListener('click', (e) => e.stopPropagation());
+      };
+      desplegable('#btn-usuario', '#menu-usuario');
+      desplegable('#btn-vista', '#panel-vista');
+      desplegable('#btn-notif', '#panel-notif', () => { localStorage.setItem('ap_notif_vistas', $('#notif-count').dataset.firma ?? ''); $('#notif-count').classList.add('hidden'); });
+      const cerrarMenus = () => {
+        document.querySelectorAll('#panel-notif, #menu-usuario, #panel-vista').forEach((p) => p.classList.add('hidden'));
+        document.querySelectorAll('#btn-notif, #btn-usuario, #btn-vista').forEach((b) => b.setAttribute('aria-expanded', 'false'));
+      };
+      document.addEventListener('click', cerrarMenus);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') cerrarMenus();
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $<HTMLInputElement>('#busqueda-global').focus(); }
+      });
+
+      $('#btn-salir').addEventListener('click', () => sesion.cerrar());
+      $('#btn-ayuda').addEventListener('click', () => abrirModal('modal-ayuda'));
+      $('#buscador-global').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const q = $<HTMLInputElement>('#busqueda-global').value.trim();
+        location.href = `/eventos${q ? '?q=' + encodeURIComponent(q) : ''}`;
+      });
+
+      // Notificaciones
+      // [Actividad 25] Antes, si fallaba, la campana quedaba vacía sin explicación. Ahora lo dice y permite reintentar.
+      const cargarNotif = () => api<{ texto: string; enlace: string; fecha: string | null }[]>('/stats/notificaciones', { silencioso: true })
+        .then((items) => {
+          const lista = $('#lista-notif');
+          lista.innerHTML = items.length
+            ? items.map((n) => `<li><a href="${esc(n.enlace)}" class="block px-4 py-3 text-sm hover:bg-slate-50 dark:hover:bg-white/5">${esc(notificacion(n.texto))}</a></li>`).join('')
+            : `<li class="px-4 py-6 text-center text-sm text-slate-500">${t('No tienes notificaciones')}</li>`;
+          const c = $('#notif-count');
+          // Se compara el contenido (no solo la cantidad): así una inscripción recién confirmada vuelve a encender la campana
+          const firma = items.map((n) => n.texto).join('|');
+          c.dataset.firma = firma;
+          const vistas = (localStorage.getItem('ap_notif_vistas') ?? '').split('|');
+          const nuevas = items.filter((n) => !vistas.includes(n.texto)).length;
+          if (nuevas) { c.textContent = String(nuevas); c.classList.remove('hidden'); animar(c, 'mi-pulso'); }
+        })
+        .catch(() => {
+          $('#lista-notif').innerHTML = `<li class="px-4 py-5 text-center text-sm text-slate-500">${icon('wifiOff', 'mx-auto mb-2 w-6 h-6 opacity-60')}${t('No pudimos cargar tus notificaciones.')}
+            <button type="button" id="notif-reintentar" class="mt-2 block w-full font-semibold text-brand-600 underline dark:text-brand-400">${t('Reintentar')}</button></li>`;
+          $('#notif-reintentar').addEventListener('click', (e) => { e.stopPropagation(); $('#lista-notif').innerHTML = `<li class="px-4 py-5 text-center text-sm text-slate-500">${t('Cargando…')}</li>`; cargarNotif(); });
+        });
+      cargarNotif();
+    </script>
+  </body>
+</html>

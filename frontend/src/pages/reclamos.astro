@@ -86,10 +86,13 @@ const tipos = [
 </AppLayout>
 
 <script>
+  import { contenido } from '../lib/contenido';
   import { api, sesion, ApiError } from '../lib/api';
   import { icon } from '../lib/icons';
   import { ESTADOS_RECLAMO } from '../lib/config';
   import { $, esc, toast, confirmar, conCarga, qs, fechaHora, badge, vacio, abrirModal, cerrarModal, avatar } from '../lib/ui';
+  import { mostrarLogro } from '../lib/logro';
+  import { animar } from '../lib/movimiento';
   import { Validador, R } from '../lib/validacion';
   import { llenarEventos } from '../lib/selector';
 
@@ -122,13 +125,13 @@ const tipos = [
       <div class="flex flex-wrap items-center gap-2">${badge(TIPO[c.tipo][0], TIPO[c.tipo][1], TIPO[c.tipo][2])}${badge(ESTADOS_RECLAMO[c.estado].label, ESTADOS_RECLAMO[c.estado].cls)}
         <span class="flex items-center gap-1 text-xs font-semibold ${PRIO[c.prioridad]}">${icon('flag', 'w-3.5 h-3.5')}Prioridad ${c.prioridad}</span>
         <span class="ml-auto text-xs text-slate-500">#${c.id} · ${esc(fechaHora(c.creado_en))}</span></div>
-      <h3 class="mt-3 text-lg font-bold text-navy-900 dark:text-white">${esc(c.asunto)}</h3>
-      <p class="mt-1 text-sm whitespace-pre-line text-slate-600 dark:text-slate-300">${esc(c.descripcion)}</p>
+      <h3 class="mt-3 text-lg font-bold text-navy-900 dark:text-white">${esc(contenido(c.asunto))}</h3>
+      <p class="mt-1 text-sm whitespace-pre-line text-slate-600 dark:text-slate-300">${esc(contenido(c.descripcion))}</p>
       <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
-        ${c.evento ? `<a href="/eventos/detalle?id=${c.evento_id}" class="flex items-center gap-1 hover:underline">${icon('calendar', 'w-3.5 h-3.5')}${esc(c.evento)}</a>` : ''}
+        ${c.evento ? `<a href="/eventos/detalle?id=${c.evento_id}" class="flex items-center gap-1 hover:underline">${icon('calendar', 'w-3.5 h-3.5')}${esc(contenido(c.evento))}</a>` : ''}
         ${admin ? `<span class="flex items-center gap-1.5">${avatar(c.usuario, 'w-5 h-5 text-[8px]')}${esc(c.usuario)} · ${esc(c.email)}</span>` : ''}
       </div>
-      ${c.respuesta ? `<div class="mt-4 rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-3 text-sm dark:bg-emerald-500/10"><p class="mb-1 flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">${icon('shield', 'w-4 h-4')}Respuesta del administrador${c.respondido_en ? ` · <span class="font-normal">${esc(fechaHora(c.respondido_en))}</span>` : ''}</p><p class="whitespace-pre-line text-slate-700 dark:text-slate-200">${esc(c.respuesta)}</p></div>`
+      ${c.respuesta ? `<div class="mt-4 rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-3 text-sm dark:bg-emerald-500/10"><p class="mb-1 flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">${icon('shield', 'w-4 h-4')}Respuesta del administrador${c.respondido_en ? ` · <span class="font-normal">${esc(fechaHora(c.respondido_en))}</span>` : ''}</p><p class="whitespace-pre-line text-slate-700 dark:text-slate-200">${esc(contenido(c.respuesta))}</p></div>`
         : `<p class="mt-4 flex items-center gap-1.5 text-xs text-slate-500">${icon('clock', 'w-3.5 h-3.5')}Esperando respuesta del administrador</p>`}
       ${admin ? `<div class="mt-4 flex justify-end gap-2"><button class="btn-outline btn-sm !text-rose-600" data-borrar="${c.id}">${icon('trash', 'w-4 h-4')}Eliminar</button><button class="btn-primary btn-sm" data-responder="${c.id}">${icon('message', 'w-4 h-4')}${c.respuesta ? 'Editar respuesta' : 'Responder'}</button></div>` : ''}
     </li>`).join('') : `<li class="card">${vacio(casos.length ? 'Ningún caso coincide con los filtros' : 'Aún no hay casos registrados', 'message')}</li>`;
@@ -140,7 +143,15 @@ const tipos = [
     asunto: [R.requerido('Escribe el asunto'), R.min(5, 'El asunto debe tener al menos 5 caracteres'), R.max(120)],
     descripcion: [R.requerido('Describe tu caso'), R.min(15, 'Describe tu caso con al menos 15 caracteres'), R.max(1000)],
   });
-  const contador = (inp: string, out: string, max: number) => $(inp).addEventListener('input', () => ($(out).textContent = `${$<HTMLInputElement>(inp).value.length}/${max}`));
+  // [Actividad 23 · Microinteracción] Contador que cambia de color al acercarse al límite y "late" al llegar
+  const contador = (inp: string, out: string, max: number) => $(inp).addEventListener('input', () => {
+    const n = $<HTMLInputElement>(inp).value.length, o = $(out);
+    o.textContent = `${n}/${max}`;
+    o.classList.toggle('text-amber-600', n >= max * 0.85 && n < max);
+    o.classList.toggle('text-rose-600', n >= max);
+    o.classList.toggle('font-bold', n >= max * 0.85);
+    if (n >= max) animar(o, 'mi-pulso');
+  });
   contador('#asunto', '#c-asunto', 120);
   contador('#descripcion', '#c-desc', 1000);
   form.addEventListener('submit', async (e) => {
@@ -150,7 +161,16 @@ const tipos = [
     await conCarga($<HTMLButtonElement>('#btn-enviar'), async () => {
       try {
         const r = await api<{ id: number }>('/reclamos', { method: 'POST', body });
-        toast(`Caso #${r.id} enviado. Te responderemos pronto.`);
+        // [Norman · Conductual/Reflexivo] Antes: solo un aviso que se iba en 4 s. Ahora una tarjeta que dice
+        // en qué estado quedó el caso, qué sigue y dónde seguirlo.
+        mostrarLogro({
+          titulo: '¡Tu caso fue enviado!',
+          detalle: 'Lo registramos y el administrador ya puede verlo.',
+          codigo: `Caso #${r.id}`,
+          pasos: [{ texto: 'Enviado', estado: 'hecho' }, { texto: 'En revisión', estado: 'actual' }, { texto: 'Resuelto', estado: 'futuro' }],
+          siguiente: 'Te avisaremos en la campana de notificaciones cuando haya una respuesta. También puedes verlo en esta misma página.',
+          acciones: [{ texto: 'Ver mis casos', primario: true, alPulsar: () => document.getElementById('lista')?.scrollIntoView({ behavior: 'smooth' }) }, { texto: 'Volver al inicio', href: '/' }],
+        });
         form.reset();
         v.limpiar();
         $('#c-asunto').textContent = '0/120'; $('#c-desc').textContent = '0/1000';
@@ -170,7 +190,7 @@ const tipos = [
     if (r) {
       actual = casos.find((c) => String(c.id) === r.dataset.responder);
       vr.limpiar();
-      $('#mr-caso').innerHTML = `<b>${esc(actual.asunto)}</b><p class="mt-1 text-slate-600 dark:text-slate-300">${esc(actual.descripcion)}</p><p class="mt-2 text-xs text-slate-500">${esc(actual.usuario)}</p>`;
+      $('#mr-caso').innerHTML = `<b>${esc(contenido(actual.asunto))}</b><p class="mt-1 text-slate-600 dark:text-slate-300">${esc(contenido(actual.descripcion))}</p><p class="mt-2 text-xs text-slate-500">${esc(actual.usuario)}</p>`;
       (fr.estado as HTMLSelectElement).value = actual.estado === 'pendiente' ? 'en_revision' : actual.estado;
       (fr.respuesta as HTMLTextAreaElement).value = actual.respuesta ?? '';
       abrirModal('modal-responder');

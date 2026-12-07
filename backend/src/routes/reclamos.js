@@ -1,3 +1,4 @@
+import { respuestaLocalizada } from '../services/traduccion.js';
 import { Router } from 'express';
 import { query } from '../db.js';
 import { requireAuth, requireAdmin } from '../middleware/auth.js';
@@ -14,10 +15,10 @@ r.get('/', async (req, res) => {
   if (estado) { where.push('c.estado = ?'); params.push(estado); }
   if (tipo) { where.push('c.tipo = ?'); params.push(tipo); }
   if (q) { where.push('(c.asunto LIKE ? OR c.descripcion LIKE ?)'); params.push(`%${q}%`, `%${q}%`); }
-  res.json(await query(
+  return respuestaLocalizada(req, res, await query(
     `SELECT c.*, CONCAT(u.nombres,' ',u.apellidos) AS usuario, u.email, e.nombre AS evento
      FROM reclamos c JOIN usuarios u ON u.id = c.usuario_id LEFT JOIN eventos e ON e.id = c.evento_id
-     WHERE ${where.join(' AND ')} ORDER BY FIELD(c.estado,'pendiente','en_revision','resuelto','rechazado'), c.creado_en DESC`, params));
+     WHERE ${where.join(' AND ')} ORDER BY FIELD(c.estado,'pendiente','en_revision','resuelto','rechazado'), c.creado_en DESC`, params), 'reclamos');
 });
 
 r.post('/', async (req, res) => {

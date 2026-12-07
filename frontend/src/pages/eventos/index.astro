@@ -13,6 +13,11 @@ import { TIPOS, ESTADOS_EVENTO } from '../../lib/config';
     </div>
   </div>
 
+  <div class="mb-4 flex flex-wrap items-center gap-2">
+    <button id="guardar-offline" type="button" class="btn-outline btn-sm" disabled data-i18n>Guardar eventos públicos sin conexión</button>
+    <a href="/offline.html" class="btn-outline btn-sm" data-i18n>Eventos guardados sin conexión</a>
+    <span id="offline-resultado" role="status" class="text-sm text-slate-600 dark:text-slate-300"></span>
+  </div>
   <!-- Pestañas por tipo -->
   <div id="tabs" class="mb-4 flex gap-2 overflow-x-auto pb-1" role="tablist">
     <button class="chip-tab" role="tab" data-tipo="" aria-selected="true"><Icon name="list" class="w-4 h-4" /><span>Todos (<span data-n="">0</span>)</span></button>
@@ -52,9 +57,13 @@ import { TIPOS, ESTADOS_EVENTO } from '../../lib/config';
 </AppLayout>
 
 <script>
+  import { contenido } from '../../lib/contenido';
+  import { guardarCatalogoOffline } from '../../lib/pwa';
   import { api } from '../../lib/api';
   import { TIPOS, ESTADOS_EVENTO } from '../../lib/config';
-  import { $, $$, hoyISO, toast, vacio, qs, descargarCSV } from '../../lib/ui';
+  import { $, $$, hoyISO, toast, vacio, qs, descargarCSV, esc } from '../../lib/ui';
+  import { icon } from '../../lib/icons';
+  import { t as tr } from '../../lib/i18n';
   import { tarjetaEvento, favoritos, type Evento } from '../../lib/eventos';
   import { activarAccionesTarjeta } from '../../lib/acciones';
 
@@ -69,8 +78,10 @@ import { TIPOS, ESTADOS_EVENTO } from '../../lib/config';
 
   async function cargar() {
     const vista = (form.vista as HTMLSelectElement).value;
+    $<HTMLButtonElement>('#guardar-offline').disabled = true;
     todos = await api<Evento[]>(`/eventos${vista === 'mios' ? '?mios=1' : ''}`);
     pintar();
+    $<HTMLButtonElement>('#guardar-offline').disabled = false;
   }
 
   function pintar() {
@@ -82,7 +93,7 @@ import { TIPOS, ESTADOS_EVENTO } from '../../lib/config';
     const mes = hoy.slice(0, 7);
 
     const base = todos.filter((e) => {
-      if (q && ![e.nombre, e.descripcion, e.lugar, e.creador].some((x) => x.toLowerCase().includes(q))) return false;
+      if (q && ![e.nombre, e.descripcion, e.lugar, e.creador, contenido(e.nombre), contenido(e.descripcion), contenido(e.lugar)].some((x) => x.toLowerCase().includes(q))) return false;
       if (estado && e.estado !== estado) return false;
       if (fecha === 'proximos' && e.fecha_fin < hoy) return false;
       if (fecha === 'pasados' && e.fecha_fin >= hoy) return false;
@@ -99,8 +110,23 @@ import { TIPOS, ESTADOS_EVENTO } from '../../lib/config';
     $('#resumen').textContent = `Mostrando ${visibles.length} de ${todos.length} eventos`;
     $('#lista').innerHTML = visibles.length
       ? visibles.map(tarjetaEvento).join('')
-      : `<div class="card md:col-span-2 2xl:col-span-3">${vacio('No se encontraron eventos con esos filtros.', 'search')}</div>`;
+      : sinResultados(q);
   }
+
+  /** [Actividad 23 · Micro-copy] Búsqueda sin coincidencias: dice qué se buscó y ofrece una salida */
+  function sinResultados(q: string) {
+    const filtros = !!(tipo || (form.fecha as HTMLSelectElement).value || (form.estado as HTMLSelectElement).value || (form.vista as HTMLSelectElement).value);
+    const titulo = q ? tr(`No encontramos eventos con “${q}”`) : tr('No hay eventos con esos filtros');
+    return `<div class="card flex flex-col items-center gap-3 px-6 py-10 text-center md:col-span-2 2xl:col-span-3">
+      <span class="flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-100 text-slate-500 dark:bg-white/10">${icon('search', 'w-7 h-7')}</span>
+      <p class="text-lg font-bold text-navy-900 dark:text-white" data-no-traducir>${esc(titulo)}</p>
+      <p class="max-w-md text-sm text-slate-600 dark:text-slate-300">${tr('Prueba con otra palabra (por ejemplo, el lugar o el tipo de evento) o quita algunos filtros.')}</p>
+      <div class="mt-1 flex flex-wrap justify-center gap-2">
+        ${q || filtros ? `<button type="button" class="btn-primary btn-sm" data-limpiar-filtros>${icon('refresh', 'w-4 h-4')}${tr('Quitar búsqueda y filtros')}</button>` : ''}
+        <a href="/eventos/crear" class="btn-outline btn-sm">${icon('plus', 'w-4 h-4')}${tr('Crear un evento')}</a>
+      </div></div>`;
+  }
+  $('#lista').addEventListener('click', (e) => { if ((e.target as HTMLElement).closest('[data-limpiar-filtros]')) form.reset(); });
 
   $('#tabs').addEventListener('click', (e) => {
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-tipo]');
@@ -127,6 +153,12 @@ import { TIPOS, ESTADOS_EVENTO } from '../../lib/config';
     toast('Archivo Excel (CSV) descargado');
   });
 
+  $('#guardar-offline').addEventListener('click', () => {
+    try {
+      const n = guardarCatalogoOffline(todos);
+      $('#offline-resultado').textContent = `${tr('Eventos guardados sin conexión')}: ${n}`;
+    } catch { $('#offline-resultado').textContent = tr('No se pudo guardar la copia local.'); }
+  });
   activarAccionesTarjeta($('#lista'), cargar);
   cargar().catch((e) => toast(e.message, 'error'));
 </script>

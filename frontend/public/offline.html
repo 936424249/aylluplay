@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1f3a"><title>AylluPlay · Sin conexión</title>
+  <link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/favicon.svg"><link rel="stylesheet" href="/offline.css">
+  <script src="/offline.js" defer></script>
+</head>
+<body>
+<header><img src="/icons/icon-192.png" width="52" height="52" alt=""><strong>Ayllu<span>Play</span></strong></header>
+<main>
+  <section class="panel"><p id="connection" role="status" class="eyebrow">Sin conexión</p><h1 id="heading">Consulta de eventos sin conexión</h1>
+    <p id="intro">Puedes consultar la copia de eventos públicos que guardaste. Para registrar o editar información, vuelve al sistema cuando se restablezca la conexión.</p>
+    <div class="actions"><a class="primary" id="retry" href="/">Volver al sistema</a><button type="button" id="clear">Borrar copia local</button></div>
+  </section>
+  <section aria-labelledby="saved-heading"><h2 id="saved-heading">Eventos guardados</h2><p id="meta" role="status"></p><div id="events" class="grid"></div></section>
+</main>
+</body></html>

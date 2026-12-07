@@ -3,6 +3,7 @@ import Icon from './Icon.astro';
 import BotonTema from './BotonTema.astro';
 import SelectorIdioma from './SelectorIdioma.astro';
 import BotonAccesibilidad from './BotonAccesibilidad.astro';
+import VozNavegacion from './VozNavegacion.astro';
 import { APP } from '../lib/config';
 // [Norman · Visceral] En Inicio y Eventos la propia página ya muestra "Crear evento": no repetir el botón naranja arriba.
 interface Props { ocultarCrear?: boolean }
@@ -25,8 +26,18 @@ const { ocultarCrear = false } = Astro.props;
       <!-- Modo fácil / completo -->
       <button type="button" data-modo-facil class="btn-outline !rounded-full !px-3 !py-1.5 text-sm" aria-pressed="false"><Icon name="sliders" class="w-4 h-4" /><span data-modo-txt class="hidden sm:inline">Modo fácil</span></button>
       <SelectorIdioma />
-      <BotonTema />
-      <BotonAccesibilidad />
+      <!-- [Norman · Visceral] Antes: tema, contraste y demás íconos sueltos saturaban la barra.
+           Ahora se agrupan en un solo menú "Vista" (menos ruido visual en los primeros 3 segundos). -->
+      <div class="relative">
+        <button type="button" id="btn-vista" class="btn-ghost" aria-haspopup="true" aria-expanded="false" aria-controls="panel-vista" title="Apariencia: tema, contraste y movimiento" aria-label="Apariencia: tema, contraste y movimiento"><Icon name="eye" /></button>
+        <div id="panel-vista" class="absolute right-0 mt-2 hidden w-72 space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xl dark:border-white/10 dark:bg-navy-900">
+          <p class="text-sm font-bold text-navy-900 dark:text-white" data-i18n>Apariencia</p>
+          <div class="flex items-center justify-between gap-3 text-sm"><span data-i18n>Tema claro u oscuro</span><BotonTema /></div>
+          <BotonAccesibilidad class="btn-outline w-full !justify-start" conTexto />
+          <label class="flex cursor-pointer items-center justify-between gap-3 text-sm"><span data-i18n>Reducir movimiento</span><input type="checkbox" class="peer sr-only" data-reducir-mov /><span class="switch"></span></label>
+          <a href="/configuracion" class="block text-xs font-semibold text-brand-600 underline dark:text-brand-400" data-i18n>Más opciones en Configuración</a>
+        </div>
+      </div>
 
       <div class="relative">
         <button id="btn-notif" class="btn-ghost relative" aria-label="Notificaciones" aria-expanded="false" aria-haspopup="true">
@@ -39,6 +50,7 @@ const { ocultarCrear = false } = Astro.props;
         </div>
       </div>
 
+      <VozNavegacion />
       <button id="btn-ayuda" class="btn-ghost hidden sm:inline-flex"><Icon name="help" /><span class="hidden xl:inline [.modo-facil_&]:inline" data-i18n>Ayuda</span></button>
 
       <div class="relative">
@@ -75,6 +87,7 @@ const { ocultarCrear = false } = Astro.props;
       <li class="flex gap-3"><span class="text-brand-500"><Icon name="message" /></span><span><b>Reclamos y observaciones:</b> envía tu caso y revisa la respuesta del administrador en la misma sección.</span></li>
       <li class="flex gap-3"><span class="text-brand-500"><Icon name="shield" /></span><span><b>Administrador:</b> puede editar, reprogramar, cambiar estados, eliminar, registrar resultados y gestionar usuarios.</span></li>
       <li class="flex gap-3"><span class="text-brand-500"><Icon name="moon" /></span><span><b>Tema:</b> cambia entre claro y oscuro con el ícono de luna/sol.</span></li>
+      <li class="flex gap-3"><span class="text-brand-500"><Icon name="mic" /></span><span><b>Navegar por voz:</b> <span>pulsa el micrófono de arriba o Alt + N y di «vamos a eventos».</span></span></li>
     </ul>
   </div>
   <div class="modal-foot"><a href="/reclamos" class="btn-outline">Enviar una observación</a><button class="btn-primary" data-cerrar>Entendido</button></div>

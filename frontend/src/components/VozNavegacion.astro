@@ -1,0 +1,227 @@
+---
+// =====================================================================
+//  Navegación por voz en toda la app
+//  «vamos a inicio», «ir a eventos», «crear evento», «buscar maratón»…
+//  - Si la voz falla (sin permiso, sin micrófono, sin internet o sin
+//    soporte), se abre el buscador / la lista de secciones para usar
+//    teclado o clic (degradación grácil).
+//  - Respuesta multisensorial: mensaje en pantalla + sonido + vibración.
+// =====================================================================
+import Icon from './Icon.astro';
+---
+<button type="button" id="btn-voz-nav" class="btn-ghost relative" aria-label="Navegar por voz (Alt + N)" title="Navegar por voz (Alt + N)" aria-keyshortcuts="Alt+N" aria-expanded="false" aria-controls="panel-voz-nav" data-sin-sonido>
+  <Icon name="mic" />
+</button>
+
+<div id="panel-voz-nav" class="fixed top-20 left-1/2 z-[95] hidden w-[min(460px,calc(100vw-2rem))] -translate-x-1/2 rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-navy-900" role="dialog" aria-labelledby="vn-titulo" aria-modal="false">
+  <div class="flex items-start gap-3">
+    <span id="vn-ic" class="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-500 text-white"><Icon name="mic" class="w-5 h-5" /></span>
+    <div class="min-w-0 flex-1">
+      <p id="vn-titulo" class="font-extrabold text-navy-900 dark:text-white" data-i18n>¿A dónde quieres ir?</p>
+      <p id="vn-estado" class="text-sm text-slate-500 dark:text-slate-400" aria-live="polite"></p>
+      <p id="vn-oido" class="mt-1 truncate text-sm font-semibold text-brand-600 italic dark:text-brand-400" data-no-traducir></p>
+    </div>
+    <button type="button" id="vn-cerrar" class="btn-ghost !p-1.5" aria-label="Cerrar"><Icon name="x" class="w-4 h-4" /></button>
+  </div>
+
+  <p class="mt-4 text-xs font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400" data-i18n>Di o toca una sección</p>
+  <div id="vn-secciones" class="mt-2 flex flex-wrap gap-2"></div>
+  <p class="hint mt-3" data-i18n>Ejemplos: «vamos a inicio», «ir a eventos», «crear evento», «buscar maratón», «atrás».</p>
+  <p id="vn-nota-idioma" class="hint mt-1 hidden" data-i18n>El dictado reconoce castellano: di las órdenes en español.</p>
+</div>
+
+<style>
+  .vn-pulso { animation: vn-pulso 1.4s ease-in-out infinite; }
+  @keyframes vn-pulso { 0% { box-shadow: 0 0 0 0 rgb(249 115 22 / 0.55); } 70% { box-shadow: 0 0 0 12px rgb(249 115 22 / 0); } 100% { box-shadow: 0 0 0 0 rgb(249 115 22 / 0); } }
+  #btn-voz-nav.escuchando { color: var(--color-brand-500); }
+  @media (prefers-reduced-motion: reduce) { .vn-pulso { animation: none; } }
+</style>
+
+<script>
+  import { icon } from '../lib/icons';
+  import { feedback } from '../lib/feedback';
+  import { sesion } from '../lib/api';
+  import { t, idioma } from '../lib/i18n';
+
+  // ---------- Secciones y palabras que las activan (de la más específica a la más general) ----------
+  type Seccion = { label: string; href: string; icono: string; dice: string[]; admin?: boolean };
+  const SECCIONES: Seccion[] = [
+    { label: 'Crear evento', href: '/eventos/crear', icono: 'plus', dice: ['crear evento', 'nuevo evento', 'crear un evento', 'registrar evento'] },
+    { label: 'Mis eventos', href: '/eventos?mios=1', icono: 'user', dice: ['mis eventos'] },
+    { label: 'Mis inscripciones', href: '/participantes?mias=1', icono: 'idCard', dice: ['mis inscripciones', 'mi inscripcion'] },
+    { label: 'Inscripción por voz o teclado', href: '/inscripcion-multimodal', icono: 'mic', dice: ['inscripcion por voz', 'inscripcion multimodal', 'voz o teclado', 'inscribir por voz'] },
+    { label: 'Pruebas con usuarios', href: '/pruebas-usabilidad', icono: 'clipboard', dice: ['pruebas con usuarios', 'pruebas de usabilidad', 'pruebas', 'prueba de usabilidad', 'cuestionario sus', 'escala sam'] },
+    { label: 'Inicio', href: '/', icono: 'home', dice: ['inicio', 'principal', 'pagina principal', 'casa', 'tablero', 'home'] },
+    { label: 'Eventos', href: '/eventos', icono: 'calendar', dice: ['eventos', 'evento', 'ver eventos'] },
+    { label: 'Participantes', href: '/participantes', icono: 'users', dice: ['participantes', 'participante', 'inscritos', 'inscripciones'] },
+    { label: 'Equipos', href: '/equipos', icono: 'team', dice: ['equipos', 'equipo'] },
+    { label: 'Calendario', href: '/calendario', icono: 'calendarPlus', dice: ['calendario', 'agenda'] },
+    { label: 'Resultados y reportes', href: '/resultados', icono: 'trophy', dice: ['resultados', 'resultado', 'reportes', 'reporte', 'tabla de posiciones'] },
+    { label: 'Reclamos y observaciones', href: '/reclamos', icono: 'message', dice: ['reclamos', 'reclamo', 'observaciones', 'observacion', 'quejas'] },
+    { label: 'Laboratorio multimodal', href: '/laboratorio', icono: 'bell', dice: ['laboratorio', 'laboratorio multimodal'] },
+    { label: 'Usuarios', href: '/usuarios', icono: 'shield', dice: ['usuarios', 'usuario'], admin: true },
+    { label: 'Configuración', href: '/configuracion', icono: 'settings', dice: ['configuracion', 'ajustes', 'mi perfil', 'perfil'] },
+  ];
+  const PREFIJOS = /^(?:(?:por favor|oye|quiero|deseo|necesito)\s+)?(?:vamos a|vamos al|vamos|ir a|ir al|ve a|ve al|anda a|anda al|llevame a|llevame al|lleva me a|abrir|abre|abreme|muestrame|mostrar|ver|entrar a|entrar en|entra a|pasar a|cambiar a|navegar a)?\s*(?:la |el |los |las |al |a la )?(?:pagina de |seccion de |pantalla de |modulo de )?/;
+
+  const btn = document.getElementById('btn-voz-nav') as HTMLButtonElement;
+  const panel = document.getElementById('panel-voz-nav') as HTMLElement;
+  const estado = document.getElementById('vn-estado') as HTMLElement;
+  const oido = document.getElementById('vn-oido') as HTMLElement;
+  const ic = document.getElementById('vn-ic') as HTMLElement;
+  const SR: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+  const admin = sesion.esAdmin();
+  let rec: any = null;
+  let abierto = false;
+  let intentos = 0;
+  let navegando = false;
+  let pausa = 300; // tiempo antes de volver a escuchar (más largo si hay un mensaje que leer)
+
+  const norm = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[.,;:¡!¿?"]/g, ' ').replace(/\s+/g, ' ').trim();
+  const visibles = () => SECCIONES.filter((s) => !s.admin || admin);
+
+  // ---------- Panel ----------
+  function pintarSecciones() {
+    const aqui = location.pathname.replace(/\/$/, '') || '/';
+    document.getElementById('vn-secciones')!.innerHTML = visibles().map((s) => {
+      const actual = (s.href.split('?')[0].replace(/\/$/, '') || '/') === aqui && !s.href.includes('?');
+      return `<a href="${s.href}" class="btn-outline btn-sm ${actual ? '!border-brand-500 !text-brand-600' : ''}" data-vn="${s.href}" ${actual ? 'aria-current="page"' : ''}>${icon(s.icono, 'w-4 h-4')}<span>${t(s.label)}</span></a>`;
+    }).join('');
+  }
+  function ponerEstado(txt: string, tipo: 'escucha' | 'ok' | 'error' | 'info' = 'info') {
+    estado.textContent = txt;
+    ic.className = `flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-white ${tipo === 'ok' ? 'bg-emerald-500' : tipo === 'error' ? 'bg-rose-500' : tipo === 'escucha' ? 'vn-pulso bg-brand-500' : 'bg-navy-700'}`;
+    ic.innerHTML = icon(tipo === 'ok' ? 'check' : tipo === 'error' ? 'alert' : 'mic', 'w-5 h-5');
+  }
+  function abrir() {
+    abierto = true;
+    intentos = 0;
+    navegando = false;
+    oido.textContent = '';
+    pintarSecciones();
+    panel.classList.remove('hidden');
+    btn.setAttribute('aria-expanded', 'true');
+    if (idioma() !== 'es') document.getElementById('vn-nota-idioma')!.classList.remove('hidden');
+    window.dispatchEvent(new CustomEvent('voz-nav')); // otras pantallas apagan su propio micrófono
+    escuchar();
+  }
+  function cerrar(devolverFoco = true) {
+    abierto = false;
+    try { rec?.abort(); } catch {}
+    btn.classList.remove('escuchando');
+    panel.classList.add('hidden');
+    btn.setAttribute('aria-expanded', 'false');
+    if (devolverFoco) btn.focus();
+  }
+
+  // ---------- Reconocimiento ----------
+  function escuchar() {
+    if (!SR) return fallar(t('Tu navegador no permite dictar'), t('Toca una sección o usa el buscador (Ctrl + K).'));
+    if (!navigator.onLine) return fallar(t('Se perdió la conexión a internet'), t('Toca una sección o usa el buscador (Ctrl + K).'));
+    if (!rec) {
+      rec = new SR();
+      rec.lang = 'es-PE';
+      rec.continuous = false;
+      rec.interimResults = true;
+      rec.maxAlternatives = 3;
+      rec.onresult = (e: any) => {
+        const r = e.results[e.results.length - 1];
+        oido.textContent = `«${r[0].transcript}»`;
+        if (r.isFinal) procesar([...r].map((a: any) => a.transcript), r[0].confidence ?? 0);
+      };
+      rec.onerror = (e: any) => {
+        if (e.error === 'aborted') return;
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') return fallar(t('No hay permiso para usar el micrófono'), t('Toca una sección o usa el buscador (Ctrl + K).'));
+        if (e.error === 'audio-capture') return fallar(t('No encontramos un micrófono'), t('Toca una sección o usa el buscador (Ctrl + K).'));
+        if (e.error === 'network') return fallar(t('Se perdió la conexión a internet'), t('Toca una sección o usa el buscador (Ctrl + K).'));
+        if (e.error === 'no-speech') { intentos++; ponerEstado(t('No escuché nada. Habla un poco más fuerte.'), 'info'); }
+      };
+      rec.onend = () => {
+        btn.classList.remove('escuchando');
+        if (!abierto || navegando || panel.dataset.fallo === '1') return;
+        if (intentos >= 3) { ponerEstado(t('No logro entenderte. Toca una de las secciones.'), 'error'); feedback.error(); return; }
+        setTimeout(() => { if (abierto && !navegando) escuchar(); }, pausa); // vuelve a escuchar solo
+        pausa = 300;
+      };
+    }
+    panel.dataset.fallo = '';
+    try { rec.start(); } catch {}
+    btn.classList.add('escuchando');
+    ponerEstado(t('Te escucho… di por ejemplo «vamos a eventos».'), 'escucha');
+  }
+
+  /** La voz falló: el panel queda abierto como menú para teclado o clic, y se ofrece el buscador */
+  function fallar(titulo: string, detalle: string) {
+    panel.dataset.fallo = '1';
+    btn.classList.remove('escuchando');
+    ponerEstado(`${titulo}. ${detalle}`, 'error');
+    feedback.error();
+    (document.querySelector<HTMLElement>('#vn-secciones a') ?? btn).focus();
+  }
+
+  function procesar(alternativas: string[], confianza: number) {
+    for (const alt of alternativas) {
+      const n = norm(alt);
+      // Acciones
+      if (/^(cerrar|cancelar|salir de aqui|nada)$/.test(n)) { feedback.cancelacion(); return cerrar(); }
+      if (/^(atras|regresar|volver|pagina anterior)$/.test(n)) return ir(t('Página anterior'), () => history.back());
+      if (/^(ayuda|guia)$/.test(n)) { cerrar(false); feedback.exito(); return document.getElementById('btn-ayuda')?.click(); }
+      const b = n.match(/^(?:buscar|busca|buscame|encuentra)\s+(.+)$/);
+      if (b) return buscar(alt.trim().split(/\s+/).slice(1).join(' '));
+      // Secciones
+      const resto = n.replace(PREFIJOS, '').trim();
+      const sec = visibles().find((s) => s.dice.some((d) => resto === d)) ?? visibles().find((s) => s.dice.some((d) => resto.includes(d)));
+      if (sec) return irSeccion(sec);
+      if (/usuarios?/.test(resto) && !admin) { pausa = 2000; ponerEstado(t('Solo el administrador puede ver Usuarios.'), 'error'); feedback.error(); return; }
+    }
+    intentos++;
+    pausa = 2000;
+    ponerEstado(t(`No reconozco «${alternativas[0]}». Prueba con «vamos a eventos».`), confianza && confianza < 0.5 ? 'error' : 'info');
+    feedback.aviso();
+  }
+
+  function irSeccion(s: Seccion) {
+    const aqui = location.pathname + location.search;
+    if (aqui === s.href || (s.href === '/' && location.pathname === '/')) {
+      ponerEstado(t(`Ya estás en ${s.label}.`), 'ok');
+      feedback.tic();
+      setTimeout(() => cerrar(), 1200);
+      return;
+    }
+    try { sessionStorage.setItem('ap_flash', t(`Abriste ${s.label} con la voz`)); } catch {}
+    ir(t(s.label), () => (location.href = s.href));
+  }
+
+  function buscar(texto: string) {
+    const input = document.getElementById('busqueda-global') as HTMLInputElement | null;
+    const form = document.getElementById('buscador-global') as HTMLFormElement | null;
+    ir(t(`Buscando «${texto}»`), () => {
+      if (input && form) { input.value = texto; form.requestSubmit(); }
+      else location.href = `/eventos?q=${encodeURIComponent(texto)}`;
+    });
+  }
+
+  /** Confirmación por dos sentidos antes de cambiar de página */
+  function ir(destino: string, accion: () => void) {
+    navegando = true;
+    try { rec?.abort(); } catch {}
+    ponerEstado(t(`Yendo a ${destino}…`), 'ok');
+    feedback.exito();
+    setTimeout(() => { cerrar(false); accion(); }, 650);
+  }
+
+  // ---------- Eventos de la interfaz ----------
+  btn.addEventListener('click', () => (abierto ? cerrar() : abrir()));
+  document.getElementById('vn-cerrar')!.addEventListener('click', () => cerrar());
+  panel.addEventListener('click', (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('[data-vn]');
+    if (a) feedback.exito();
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && !e.ctrlKey && !e.metaKey && e.key.toLowerCase() === 'n') { e.preventDefault(); abierto ? cerrar() : abrir(); }
+    if (e.key === 'Escape' && abierto) cerrar();
+  });
+  document.addEventListener('click', (e) => {
+    if (abierto && !panel.contains(e.target as Node) && !btn.contains(e.target as Node)) cerrar(false);
+  });
+</script>

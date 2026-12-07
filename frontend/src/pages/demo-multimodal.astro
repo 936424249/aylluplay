@@ -1,0 +1,93 @@
+---
+// Página de prueba del BotonMultimodal (Actividad: componente multimodal con redundancia sensorial)
+// Abrir con: npm run dev  →  http://localhost:4321/demo-multimodal
+import BotonMultimodal from '../components/BotonMultimodal.astro';
+
+const pendientes = [
+  { id: 'lp', iniciales: 'LP', nombre: 'Los Pumas FC', evento: 'Fulbito Relámpago', tipo: 'Equipo', fecha: '14 oct 2026', simular: 'exito' },
+  { id: 'mh', iniciales: 'MH', nombre: 'María Huamán', evento: 'Feria Vecinal de Salud', tipo: 'Persona', fecha: '15 oct 2026', simular: 'error' },
+  { id: 'ag', iniciales: 'AG', nombre: 'Agronomía', evento: 'Campeonato Intercódigos', tipo: 'Equipo', fecha: '16 oct 2026', simular: 'exito' },
+] as const;
+---
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="description" content="AylluPlay: aprobación de inscripciones con retroalimentación visual, sonora y táctil." />
+    <title>Prueba del botón multimodal · AylluPlay</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <header class="top">
+      <p class="brand">AylluPlay</p>
+      <div class="prefs" role="group" aria-label="Preferencias de retroalimentación">
+        <button type="button" class="pref" data-pref="sonido" aria-pressed="true">Sonido</button>
+        <button type="button" class="pref" data-pref="vibracion" aria-pressed="true">Vibración</button>
+      </div>
+    </header>
+    <main>
+      <h1>Inscripciones pendientes</h1>
+      <p class="lead">Al aprobar, el sistema confirma con un cambio visual, un sonido corto y una vibración. Los botones de arriba usan las mismas preferencias que la página de configuración del sistema.</p>
+      <ul class="lista">
+        {pendientes.map((p) => (
+          <li class="fila">
+            <span class="av" aria-hidden="true">{p.iniciales}</span>
+            <div class="who">
+              <h2>{p.nombre}</h2>
+              <p>{p.tipo} · {p.evento} · inscrito el {p.fecha}</p>
+            </div>
+            <BotonMultimodal
+              id={`aprobar-${p.id}`}
+              label="Aprobar" loadingLabel="Aprobando" successLabel="Aprobado"
+              context={`Inscripción de ${p.nombre} en ${p.evento}`}
+              successMessage={`Inscripción de ${p.nombre} aprobada`}
+              errorMessage={`No se pudo aprobar a ${p.nombre}. Revisa tu conexión y pulsa Reintentar.`}
+              simular={p.simular}
+            />
+          </li>
+        ))}
+      </ul>
+      <p class="nota">Prueba: la fila de «María Huamán» simula un fallo de red para mostrar el estado de error.</p>
+    </main>
+  </body>
+</html>
+
+<script>
+  import { leerPrefs, guardarPrefs } from '../lib/feedback';
+  const botones = document.querySelectorAll<HTMLButtonElement>('.pref');
+  const pintar = () => {
+    const p = leerPrefs();
+    botones.forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.pref === 'sonido' ? p.sonido : p.vibracion)));
+  };
+  botones.forEach((b) => b.addEventListener('click', () => {
+    const p = leerPrefs();
+    guardarPrefs(b.dataset.pref === 'sonido' ? { sonido: !p.sonido } : { vibracion: !p.vibracion });
+  }));
+  document.addEventListener('feedback-prefs', pintar);
+  pintar();
+</script>
+
+<style is:global>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #111214; color: #F4F4F5; font-family: "DM Sans", Inter, system-ui, sans-serif; line-height: 1.5; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: 16px 24px; background: #1B1C20; }
+  .brand { margin: 0; font-weight: 700; font-size: 20px; color: #FF8F45; }
+  .prefs { display: flex; gap: 8px; }
+  .pref { min-height: 44px; padding: 0 16px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; cursor: pointer; background: #2E2F35; color: #F4F4F5; }
+  .pref[aria-pressed="true"]::after { content: " · activado"; font-weight: 400; color: #86EFAC; }
+  .pref[aria-pressed="false"] { background: #1B1C20; box-shadow: inset 0 0 0 1px #52525B; }
+  .pref[aria-pressed="false"]::after { content: " · desactivado"; font-weight: 400; color: #D4D4D8; }
+  .pref:focus-visible { outline: 3px solid #93C5FD; outline-offset: 3px; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 24px 48px; }
+  h1 { font-size: 31px; line-height: 1.15; margin: 0 0 8px; }
+  .lead { color: #D4D4D8; margin: 0 0 24px; }
+  .lista { list-style: none; margin: 0; padding: 16px; display: grid; gap: 8px; background: #1B1C20; border-radius: 20px; }
+  .fila { display: flex; align-items: center; gap: 16px; background: #232429; border-radius: 12px; padding: 12px 16px; }
+  .av { width: 40px; height: 40px; border-radius: 12px; background: #3A2416; color: #FFB27A; font-weight: 700; display: grid; place-items: center; flex: none; }
+  .who { flex: 1; min-width: 0; }
+  .who h2 { font-size: 16px; margin: 0 0 4px; }
+  .who p { margin: 0; font-size: 14px; color: #C4C4CC; }
+  .nota { font-size: 14px; color: #C4C4CC; margin-top: 16px; }
+  @media (max-width: 520px) { .fila { flex-wrap: wrap; } .fila .bm, .fila .bm-btn { width: 100%; } }
+</style>

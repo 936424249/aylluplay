@@ -1,0 +1,13 @@
+[
+  "frontend/public/icons/icon-192.png",
+  "frontend/public/icons/icon-512.png",
+  "frontend/public/icons/icon-maskable.png",
+  "frontend/public/manifest.webmanifest",
+  "frontend/public/offline.css",
+  "frontend/public/offline.html",
+  "frontend/public/offline.js",
+  "frontend/public/pwa-register.js",
+  "frontend/public/sw.js",
+  "frontend/src/components/PwaHead.astro",
+  "frontend/src/lib/pwa.ts"
+]

@@ -113,11 +113,14 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
 </AppLayout>
 
 <script>
+  import { contenido } from '../lib/contenido';
   import { api, sesion, ApiError } from '../lib/api';
   import { icon } from '../lib/icons';
   import { ESTADOS_PART, CATEGORIAS, TIPOS } from '../lib/config';
   import { $, esc, toast, confirmar, conCarga, qs, fecha, rangoFechas, avatar, badge, badgeEstadoEvento, vacio, abrirModal, descargarCSV, hoyISO, limpiarAlertas } from '../lib/ui';
   import { feedback } from '../lib/feedback';
+  // [Actividad multimodal] botón con redundancia sensorial (visual + sonido + vibración)
+  import { htmlBotonMultimodal, ejecutarMultimodal, activarPresion } from '../lib/multimodal';
   import { Validador, R } from '../lib/validacion';
   import { llenarEventos } from '../lib/selector';
   import { inscripcionAbierta, type Evento } from '../lib/eventos';
@@ -163,7 +166,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     const ev = eventos.find((e) => String(e.id) === id);
     $('#info-evento').innerHTML = ev
       ? `<span class="flex items-center gap-1.5">${icon('calendar', 'w-4 h-4 text-slate-400')}${esc(rangoFechas(ev.fecha_inicio, ev.fecha_fin))}</span>
-         <span class="flex items-center gap-1.5">${icon('mapPin', 'w-4 h-4 text-slate-400')}${esc(ev.lugar)}</span>
+         <span class="flex items-center gap-1.5">${icon('mapPin', 'w-4 h-4 text-slate-400')}${esc(contenido(ev.lugar))}</span>
          <span class="flex items-center gap-1.5">${icon(TIPOS[ev.tipo].icon, 'w-4 h-4 text-slate-400')}${TIPOS[ev.tipo].label}</span>${badgeEstadoEvento(ev.estado)}`
       : '';
     const qEv = id ? `?evento_id=${id}` : '';
@@ -179,7 +182,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     $('#lista-equipos').innerHTML = equipos.length
       ? equipos.slice(0, 6).map((q) => {
           const pct = Math.min(100, Math.round((q.integrantes / q.max_jugadores) * 100));
-          return `<li class="py-3"><div class="flex items-center gap-3">${avatar(q.nombre, 'w-10 h-10 text-xs')}<div class="min-w-0 flex-1"><p class="truncate font-bold">${esc(q.nombre)}</p><p class="text-xs text-slate-500">${q.integrantes} / ${q.max_jugadores} jugadores</p></div><span class="text-xs font-bold">${pct}%</span></div>
+          return `<li class="py-3"><div class="flex items-center gap-3">${avatar(q.nombre, 'w-10 h-10 text-xs')}<div class="min-w-0 flex-1"><p class="truncate font-bold">${esc(contenido(q.nombre))}</p><p class="text-xs text-slate-500">${q.integrantes} / ${q.max_jugadores} jugadores</p></div><span class="text-xs font-bold">${pct}%</span></div>
             <div class="mt-2 h-1.5 rounded-full bg-slate-100 dark:bg-white/10"><div class="h-1.5 rounded-full ${pct >= 100 ? 'bg-emerald-500' : 'bg-brand-500'}" style="width:${pct}%"></div></div></li>`;
         }).join('')
       : vacio('Sin equipos en este evento', 'team');
@@ -206,16 +209,16 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     $('#tbody').innerHTML = r.data.length
       ? r.data.map((x, i) => `<tr>
           <td class="text-slate-500">${desde + i + 1}</td>
-          <td><div class="flex items-center gap-3">${avatar(x.nombres + ' ' + x.apellidos)}<div><p class="font-bold whitespace-nowrap text-navy-900 dark:text-white">${esc(x.nombres)} ${esc(x.apellidos)}</p>${selEvento.value ? '' : `<p class="text-xs text-slate-500">${esc(x.evento)}</p>`}</div></div></td>
+          <td><div class="flex items-center gap-3">${avatar(x.nombres + ' ' + x.apellidos)}<div><p class="font-bold whitespace-nowrap text-navy-900 dark:text-white">${esc(x.nombres)} ${esc(x.apellidos)}</p>${selEvento.value ? '' : `<p class="text-xs text-slate-500">${esc(contenido(x.evento))}</p>`}</div></div></td>
           <td class="whitespace-nowrap"><p class="text-xs">DNI: ${ocultar(x.dni, x)}</p><p class="flex items-center gap-1 text-xs text-emerald-600">${icon('whatsapp', 'w-3.5 h-3.5')}+51 ${ocultar(x.telefono, x)}</p></td>
-          <td class="whitespace-nowrap">${x.equipo ? `<span class="flex items-center gap-2">${icon('shield', 'w-4 h-4 text-slate-400')}${esc(x.equipo)}</span>` : '<span class="text-slate-400">Individual</span>'}</td>
+          <td class="whitespace-nowrap">${x.equipo ? `<span class="flex items-center gap-2">${icon('shield', 'w-4 h-4 text-slate-400')}${esc(contenido(x.equipo))}</span>` : '<span class="text-slate-400">Individual</span>'}</td>
           <td>${badge(CATEGORIAS[x.categoria].label, CATEGORIAS[x.categoria].cls)}</td>
           <td class="whitespace-nowrap">${fecha(x.creado_en.slice(0, 10))}</td>
           <td class="whitespace-nowrap">${badge(ESTADOS_PART[x.estado].label, ESTADOS_PART[x.estado].cls, ESTADOS_PART[x.estado].icon)}${x.asistio ? `<span class="ml-1 text-emerald-600" title="Asistió">${icon('checkCircle', 'inline w-4 h-4')}</span>` : ''}</td>
           <td class="text-right whitespace-nowrap">${admin
             ? `${x.estado === 'pendiente'
                 ? /* [Norman · Conductual] Confirmar/rechazar a la vista, no escondido en el menú ⋯ */
-                  `<button class="btn-ghost btn-sm !text-emerald-600 hover:!bg-emerald-50 dark:hover:!bg-emerald-500/10" data-rapido="confirmado" data-id="${x.id}" title="Confirmar inscripción" aria-label="Confirmar inscripción de ${esc(x.nombres)}">${icon('check', 'w-4 h-4')}</button><button class="btn-ghost btn-sm !text-rose-600 hover:!bg-rose-50 dark:hover:!bg-rose-500/10" data-rapido="rechazado" data-id="${x.id}" title="Rechazar inscripción" aria-label="Rechazar inscripción de ${esc(x.nombres)}">${icon('x', 'w-4 h-4')}</button>`
+                  `${htmlBotonMultimodal('Aprobar', `data-rapido="confirmado" data-id="${x.id}"`, `la inscripción de ${esc(x.nombres)} ${esc(x.apellidos)}`)}<button class="btn-ghost btn-sm !text-rose-600 hover:!bg-rose-50 dark:hover:!bg-rose-500/10" data-rapido="rechazado" data-id="${x.id}" title="Rechazar inscripción" aria-label="Rechazar inscripción de ${esc(x.nombres)}">${icon('x', 'w-4 h-4')}</button>`
                 : ''}<div class="relative inline-block"><button class="btn-ghost" data-menu="${x.id}" aria-label="Más acciones">${icon('more')}</button></div>`
             : x.registrado_por === yo?.id
               ? `<button class="btn-ghost btn-sm" data-constancia="${x.id}" title="Descargar constancia" aria-label="Constancia de ${esc(x.nombres)}">${icon('printer', 'w-4 h-4')}</button>`
@@ -233,6 +236,9 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
       + btn(pagina + 1, false, pagina >= r.paginas, 'chevronRight');
   }
 
+  // [Actividad multimodal] efecto «presionado» + vibración de 10 ms en los botones de la tabla
+  activarPresion($('#tbody'));
+
   // Acciones rápidas (confirmar / rechazar) y constancia desde la tabla
   $('#tbody').addEventListener('click', async (e) => {
     const t = e.target as HTMLElement;
@@ -242,6 +248,16 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     if (!r) return;
     const x = filas.find((f) => String(f.id) === r.dataset.id);
     const estado = r.dataset.rapido!;
+    // [Actividad multimodal] Aprobar: respuesta visual + sonora + háptica sincronizada
+    if (estado === 'confirmado') {
+      const ok = await ejecutarMultimodal(r, () => api(`/participantes/${x.id}`, { method: 'PATCH', body: { estado } }), {
+        cargando: 'Aprobando', exito: 'Aprobado', error: 'Reintentar',
+        anuncioExito: `Inscripción de ${x.nombres} ${x.apellidos} aprobada`,
+        anuncioError: `No se pudo aprobar a ${x.nombres} ${x.apellidos}. Revisa tu conexión y pulsa Reintentar.`,
+      });
+      if (ok) window.setTimeout(refrescar, 1200); // deja ver el estado «Aprobado» antes de recargar la tabla
+      return;
+    }
     if (estado === 'rechazado' && !(await confirmar({ titulo: 'Rechazar inscripción', mensaje: `¿Rechazar la inscripción de ${x.nombres} ${x.apellidos}? El usuario que la registró verá el cambio en sus notificaciones.`, boton: 'Rechazar', peligro: true }))) return;
     try {
       await api(`/participantes/${x.id}`, { method: 'PATCH', body: { estado } });
@@ -360,7 +376,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     const eqs = await api<any[]>(`/equipos?evento_id=${id}`);
     selEq.innerHTML = '<option value="">Individual (sin equipo)</option>' + eqs.map((q) => {
       const lleno = q.integrantes >= q.max_jugadores && String(q.id) !== preferido;
-      return `<option value="${q.id}" ${lleno ? 'disabled' : ''}>${esc(q.nombre)} (${q.integrantes}/${q.max_jugadores})${lleno ? ' – completo' : ''}</option>`;
+      return `<option value="${q.id}" ${lleno ? 'disabled' : ''}>${esc(contenido(q.nombre))} (${q.integrantes}/${q.max_jugadores})${lleno ? ' – completo' : ''}</option>`;
     }).join('');
     if (preferido) selEq.value = preferido;
   }
@@ -385,7 +401,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     const aviso = $('#mp-aviso');
     const evPref = eventos.find((e) => String(e.id) === preferido);
     const motivo = !admin && evPref ? inscripcionAbierta(evPref) : null;
-    aviso.innerHTML = motivo && !motivo.ok ? `${icon('alert', 'w-4 h-4 mt-0.5 shrink-0')}<span>«${esc(evPref!.nombre)}» ya no acepta inscripciones (${esc(motivo.motivo.toLowerCase())}). Elige otro evento.</span>` : '';
+    aviso.innerHTML = motivo && !motivo.ok ? `${icon('alert', 'w-4 h-4 mt-0.5 shrink-0')}<span>«${esc(contenido(evPref!.nombre))}» ya no acepta inscripciones (${esc(motivo.motivo.toLowerCase())}). Elige otro evento.</span>` : '';
     aviso.classList.toggle('hidden', !(motivo && !motivo.ok));
     aviso.classList.toggle('flex', !!(motivo && !motivo.ok));
     cargarEquiposModal();

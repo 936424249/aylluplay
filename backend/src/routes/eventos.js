@@ -1,3 +1,4 @@
+import { respuestaLocalizada } from '../services/traduccion.js';
 import { Router } from 'express';
 import multer from 'multer';
 import path from 'node:path';
@@ -62,14 +63,14 @@ r.get('/', async (req, res) => {
   }
   const sql = `${SELECT_EVENTO} ${where.length ? 'WHERE ' + where.join(' AND ') : ''}
     ORDER BY ${orden === 'recientes' ? 'e.creado_en DESC' : 'e.fecha_inicio ASC, e.hora_inicio ASC'}`;
-  res.json(await query(sql, params));
+  return respuestaLocalizada(req, res, await query(sql, params), 'eventos');
 });
 
 r.get('/:id', async (req, res) => {
   const [e] = await query(`${SELECT_EVENTO} WHERE e.id = ?`, [req.params.id]);
   if (!e || (e.estado === 'borrador' && req.user.rol !== 'admin' && e.creado_por !== req.user.id))
     return res.status(404).json({ mensaje: 'Evento no encontrado' });
-  res.json(e);
+  return respuestaLocalizada(req, res, e, 'eventos');
 });
 
 // Crear: cualquier usuario autenticado

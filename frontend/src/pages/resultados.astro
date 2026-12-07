@@ -93,6 +93,7 @@ import Icon from '../components/Icon.astro';
 </AppLayout>
 
 <script>
+  import { contenido } from '../lib/contenido';
   import { api, sesion, ApiError } from '../lib/api';
   import { icon } from '../lib/icons';
   import { TIPOS } from '../lib/config';
@@ -117,7 +118,7 @@ import Icon from '../components/Icon.astro';
       api(`/participantes/resumen?evento_id=${id}`), api<{ tipo: string; total: number }[]>('/stats/inscripciones'),
     ]);
     datos = t; partidos = ps; equipos = eqs;
-    $('#titulo-print').textContent = `Reporte: ${ev.nombre} – generado el ${fecha(hoyISO())}`;
+    $('#titulo-print').textContent = `Reporte: ${contenido(ev.nombre)} – generado el ${fecha(hoyISO())}`;
 
     // fases (jornadas)
     const fase = $<HTMLSelectElement>('#sel-fase');
@@ -140,17 +141,17 @@ import Icon from '../components/Icon.astro';
     // tabla de posiciones
     $('#tabla').innerHTML = t.tabla.length ? t.tabla.map((r: any, i: number) => `<tr class="${i === 0 && r.pj ? 'bg-emerald-50 dark:bg-emerald-500/10' : ''}">
         <td class="font-bold">${i + 1}${i === 0 && r.pj ? ' 🏆' : ''}</td>
-        <td class="!text-left"><span class="flex items-center gap-2 font-bold whitespace-nowrap">${avatar(r.equipo, 'w-7 h-7 text-[10px]')}${esc(r.equipo)}</span></td>
+        <td class="!text-left"><span class="flex items-center gap-2 font-bold whitespace-nowrap">${avatar(r.equipo, 'w-7 h-7 text-[10px]')}${esc(contenido(r.equipo))}</span></td>
         <td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td><td>${r.gf}</td><td>${r.gc}</td><td class="${r.dg > 0 ? 'text-emerald-600' : r.dg < 0 ? 'text-rose-600' : ''}">${r.dg > 0 ? '+' : ''}${r.dg}</td>
         <td><span class="inline-block min-w-9 rounded-lg bg-brand-500 px-2 py-1 font-extrabold text-white">${r.pts}</span></td></tr>`).join('')
       : `<tr><td colspan="10">${vacio('Este evento no tiene equipos registrados', 'team')}</td></tr>`;
 
     // selects de admin
-    $('#sel-partido').innerHTML = ps.length ? ps.map((p) => `<option value="${p.id}">Jornada ${p.jornada}: ${esc(p.local)} vs ${esc(p.visitante)}${p.jugado ? ` (${p.goles_local}-${p.goles_visitante})` : ''}</option>`).join('') : '<option value="">No hay partidos programados</option>';
+    $('#sel-partido').innerHTML = ps.length ? ps.map((p) => `<option value="${p.id}">Jornada ${p.jornada}: ${esc(contenido(p.local))} vs ${esc(contenido(p.visitante))}${p.jugado ? ` (${p.goles_local}-${p.goles_visitante})` : ''}</option>`).join('') : '<option value="">No hay partidos programados</option>';
     const pend = ps.find((p) => !p.jugado);
     if (pend) $<HTMLSelectElement>('#sel-partido').value = String(pend.id);
     sincronizarMarcador();
-    const opts = '<option value="">Selecciona</option>' + eqs.map((q) => `<option value="${q.id}">${esc(q.nombre)}</option>`).join('');
+    const opts = '<option value="">Selecciona</option>' + eqs.map((q) => `<option value="${q.id}">${esc(contenido(q.nombre))}</option>`).join('');
     $('#pp-local').innerHTML = opts; $('#pp-visit').innerHTML = opts;
     $<HTMLInputElement>('#pp-lugar').value = ev.lugar;
     $<HTMLInputElement>('#pp-jornada').value = String(Math.max(1, ...ps.map((p) => p.jornada)));
@@ -158,7 +159,7 @@ import Icon from '../components/Icon.astro';
     $<HTMLInputElement>('#pp-fecha').min = ev.fecha_inicio;
     $<HTMLInputElement>('#pp-fecha').max = ev.fecha_fin;
 
-    $('#prox-partidos').innerHTML = ps.filter((p) => !p.jugado).slice(0, 4).map((p) => `<li class="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><b>${esc(p.local)}</b> vs <b>${esc(p.visitante)}</b><p class="text-xs text-slate-500">${esc(fecha(p.fecha, true))} · ${hora(p.hora)}</p></li>`).join('') || '<li class="text-slate-500">Sin partidos pendientes</li>';
+    $('#prox-partidos').innerHTML = ps.filter((p) => !p.jugado).slice(0, 4).map((p) => `<li class="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><b>${esc(contenido(p.local))}</b> vs <b>${esc(contenido(p.visitante))}</b><p class="text-xs text-slate-500">${esc(fecha(p.fecha, true))} · ${hora(p.hora)}</p></li>`).join('') || '<li class="text-slate-500">Sin partidos pendientes</li>';
 
     pintarPartidos();
     pintarDonut(insc);
@@ -171,9 +172,9 @@ import Icon from '../components/Icon.astro';
     $('#fase-badge').textContent = f ? `Fase: Jornada ${f}` : 'Fase: Grupo único';
     $('#partidos').innerHTML = l.length ? l.map((p) => `<tr>
       <td>J${p.jornada}</td><td class="whitespace-nowrap">${esc(fecha(p.fecha))} · ${hora(p.hora)}</td>
-      <td class="text-right font-bold">${esc(p.local)}</td>
+      <td class="text-right font-bold">${esc(contenido(p.local))}</td>
       <td class="text-center"><span class="inline-block rounded-lg bg-slate-100 px-3 py-1 font-extrabold dark:bg-white/10">${p.jugado ? `${p.goles_local} - ${p.goles_visitante}` : 'vs'}</span></td>
-      <td class="font-bold">${esc(p.visitante)}</td>
+      <td class="font-bold">${esc(contenido(p.visitante))}</td>
       <td>${p.jugado ? badge('Jugado', 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300', 'check') : badge('Programado', 'bg-amber-100 text-amber-700 dark:bg-amber-500/15 dark:text-amber-300', 'clock')}</td>
       <td class="solo-admin no-print text-right whitespace-nowrap">
         <button class="btn-ghost !p-2" data-cargar="${p.id}" title="Registrar resultado" aria-label="Registrar resultado">${icon('edit', 'w-4 h-4')}</button>
@@ -223,8 +224,8 @@ import Icon from '../components/Icon.astro';
   });
   function sincronizarMarcador() {
     const p = partidos.find((x) => String(x.id) === $<HTMLSelectElement>('#sel-partido').value);
-    $('#rl-local').textContent = p?.local ?? 'Local';
-    $('#rl-visit').textContent = p?.visitante ?? 'Visitante';
+    $('#rl-local').textContent = contenido(p?.local ?? 'Local');
+    $('#rl-visit').textContent = contenido(p?.visitante ?? 'Visitante');
     (fRes.goles_local as HTMLInputElement).value = p?.jugado ? String(p.goles_local) : '';
     (fRes.goles_visitante as HTMLInputElement).value = p?.jugado ? String(p.goles_visitante) : '';
     vRes.limpiar();

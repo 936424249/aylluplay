@@ -24,7 +24,7 @@ Sistema web para organizar campeonatos, faenas, ferias, chocolatadas, maratones 
 
 El script crea la BD `eventos_db`, todas las tablas y datos de ejemplo.
 
-## 3. Backend (API) — puerto 4000
+## 3. Backend (API) — puerto 3007
 
 ```bash
 cd backend
@@ -34,7 +34,7 @@ npm run dev
 ```
 
 Revisa en `.env` el usuario y contraseña de MySQL (en XAMPP por defecto: `root` sin contraseña).
-Comprueba que funcione en: http://localhost:4000/api/health
+Comprueba que funcione en: http://localhost:3007/api/health
 
 ## 4. Frontend — puerto 4321
 

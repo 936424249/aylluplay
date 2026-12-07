@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource-variable/plus-jakarta-sans";
 @import "./accesibilidad.css";
+@import "./movimiento.css";
 
 /* Tema oscuro controlado por la clase .dark en <html> */
 @custom-variant dark (&:where(.dark, .dark *));
@@ -120,3 +121,8 @@
 }
 
 @keyframes barra-toast { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+/* ---------- Prueba de expansión de texto +35 % (lib/pseudolocalizacion.ts) ---------- */
+html.prueba-expansion .pe-desborde {
+  outline: 3px solid #e11d48 !important; outline-offset: 2px;
+  background-image: repeating-linear-gradient(45deg, rgb(225 29 72 / 0.14) 0 6px, transparent 6px 12px) !important;
+}
