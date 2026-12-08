@@ -13,7 +13,8 @@ import stats from './routes/stats.js';
 const app = express();
 const PORT = Number(process.env.PORT ?? 4000);
 
-app.use(cors({ origin: (process.env.CORS_ORIGIN ?? 'http://localhost:4321,http://localhost:4322').split(',').map((o) => o.trim().replace(/\/$/, '')) }));app.use(express.json({ limit: '1mb' }));
+app.use(cors({ origin: (process.env.CORS_ORIGIN ?? 'http://localhost:4321,http://localhost:4322').split(',').map((o) => o.trim().replace(/\/$/, '')) }));
+app.use(express.json({ limit: '1mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use('/uploads', express.static(UPLOADS));
 
