@@ -10,6 +10,8 @@ export const pool = mysql.createPool({
   connectionLimit: 10,
   dateStrings: true, // fechas como 'YYYY-MM-DD' (sin desfase de zona horaria)
   charset: 'utf8mb4',
+  // En la nube (TiDB Cloud) la conexión exige cifrado: pon DB_SSL=true en las variables de entorno
+  ssl: process.env.DB_SSL === 'true' ? { minVersion: 'TLSv1.2', rejectUnauthorized: true } : undefined,
 });
 
 export async function query(sql, params = []) {
