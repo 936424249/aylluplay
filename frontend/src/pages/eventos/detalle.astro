@@ -5,14 +5,15 @@ import ModalReprogramar from '../../components/ModalReprogramar.astro';
 import { ESTADOS_EVENTO } from '../../lib/config';
 ---
 <AppLayout titulo="Detalle del evento" activo="eventos">
-  <a href="/eventos" class="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-navy-600 hover:underline dark:text-brand-400"><Icon name="chevronLeft" class="w-4 h-4" />Volver a eventos</a>
+  <a href="/eventos" id="volver-lista" class="mb-4 inline-flex items-center gap-1 text-sm font-semibold text-navy-600 hover:underline dark:text-brand-400"><Icon name="chevronLeft" class="w-4 h-4" />Volver a eventos</a>
   <div id="cargando" class="skeleton h-96"></div>
 
   <div id="contenido-evento" class="hidden">
   <!-- [Norman · Conductual/Reflexivo] Panel que confirma la publicación y guía los siguientes pasos -->
   <section id="pasos-siguientes" class="mb-6 hidden" aria-live="polite"></section>
-  <div class="grid gap-6 xl:grid-cols-[1fr_360px]">
-    <div class="space-y-6">
+  <!-- [Evaluación heurística H8] min-w-0: la tabla de partidos ya no ensancha la página en el celular -->
+  <div class="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
+    <div class="min-w-0 space-y-6">
       <section class="card overflow-hidden">
         <div id="d-portada" class="relative"></div>
         <div class="p-6">
@@ -32,7 +33,7 @@ import { ESTADOS_EVENTO } from '../../lib/config';
         </div>
       </section>
 
-      <div class="grid gap-6 lg:grid-cols-2">
+      <div class="grid gap-6 lg:grid-cols-2 [&>*]:min-w-0">
         <section class="card p-5">
           <div class="mb-3 flex items-center justify-between"><h2 class="card-title"><Icon name="team" class="w-5 h-5 text-brand-500" />Equipos (<span id="n-eq">0</span>)</h2><a id="link-equipos" class="text-sm font-semibold text-navy-600 hover:underline dark:text-brand-400">Gestionar</a></div>
           <ul id="d-equipos" class="divide-y divide-slate-100 dark:divide-white/5"></ul>
@@ -43,9 +44,9 @@ import { ESTADOS_EVENTO } from '../../lib/config';
         </section>
       </div>
 
-      <section id="sec-partidos" class="card hidden p-5">
+      <section id="sec-partidos" class="card hidden min-w-0 p-5">
         <h2 class="card-title mb-3"><Icon name="ball" class="w-5 h-5 text-brand-500" />Programación de partidos</h2>
-        <div class="overflow-x-auto"><table class="tabla"><thead><tr><th>Jornada</th><th>Fecha</th><th>Local</th><th class="text-center">Resultado</th><th>Visitante</th></tr></thead><tbody id="d-partidos"></tbody></table></div>
+        <div class="tabla-scroll" tabindex="0" role="region" aria-label="Programación de partidos"><table class="tabla"><thead><tr><th>Jornada</th><th>Fecha</th><th>Local</th><th class="text-center">Resultado</th><th>Visitante</th></tr></thead><tbody id="d-partidos"></tbody></table></div>
       </section>
     </div>
 
@@ -55,7 +56,8 @@ import { ESTADOS_EVENTO } from '../../lib/config';
         <div class="grid gap-2">
           <a id="a-inscribir" class="btn-primary"><Icon name="userPlus" class="w-4 h-4" />Inscribir participante</a>
           <p id="a-inscribir-motivo" class="-mt-1 hidden text-center text-xs font-medium text-slate-500 dark:text-slate-400"></p>
-          <a id="a-equipo" class="btn-outline"><Icon name="team" class="w-4 h-4" />Registrar equipo</a>
+          <a id="a-equipo" class="btn-outline"><Icon name="team" class="w-4 h-4" />Inscribir un equipo en este evento</a>
+          <p id="a-equipo-motivo" class="-mt-1 hidden text-center text-xs font-medium text-slate-500 dark:text-slate-400"></p>
           <button id="a-ics" class="btn-outline"><Icon name="download" class="w-4 h-4" />Agregar a mi calendario</button>
           <button id="a-mapa" class="btn-outline"><Icon name="map" class="w-4 h-4" />Ver en mapa</button>
           <button id="a-compartir" class="btn-outline"><Icon name="share" class="w-4 h-4" />Compartir</button>
@@ -67,7 +69,7 @@ import { ESTADOS_EVENTO } from '../../lib/config';
         <h2 class="card-title mb-4"><Icon name="shield" class="w-5 h-5 text-brand-500" />Administración</h2>
         <label for="nuevo-estado" class="label">Estado del evento</label>
         <div class="flex gap-2">
-          <select id="nuevo-estado" class="input">{Object.entries(ESTADOS_EVENTO).map(([k, e]) => <option value={k}>{e.label}</option>)}</select>
+          <select id="nuevo-estado" class="input">{Object.entries(ESTADOS_EVENTO).filter(([k]) => k !== 'cerrado').map(([k, e]) => <option value={k}>{e.label}</option>)}</select>
           <button id="a-estado" class="btn-navy">Aplicar</button>
         </div>
         <div class="mt-4 grid gap-2">
@@ -95,7 +97,7 @@ import { ESTADOS_EVENTO } from '../../lib/config';
   import { contenido } from '../../lib/contenido';
   import { api, imagenUrl, sesion } from '../../lib/api';
   import { ESTADOS_PART } from '../../lib/config';
-  import { $, esc, toast, confirmar, qs, rangoFechas, hora, fecha, badgeTipo, badgeEstadoEvento, portada, vacio, avatar, badge, conCarga } from '../../lib/ui';
+  import { $, esc, toast, confirmar, qs, rangoFechas, hora, rangoHoras, fecha, badgeTipo, badgeEstadoEvento, portada, vacio, avatar, badge, conCarga } from '../../lib/ui';
   import { ocupacion, inscripcionAbierta, type Evento } from '../../lib/eventos';
   import { icon } from '../../lib/icons';
   import { abrirReprogramar } from '../../lib/reprogramar';
@@ -103,6 +105,8 @@ import { ESTADOS_EVENTO } from '../../lib/config';
 
   const id = qs('id');
   let ev: Evento;
+  // [Evaluación heurística H3] «Volver a eventos» regresa a la lista con la misma búsqueda y filtros
+  try { const lista = sessionStorage.getItem('ap_lista_eventos'); if (lista?.startsWith('/eventos')) $<HTMLAnchorElement>('#volver-lista').href = lista; } catch {}
 
   async function cargar() {
     if (!id) { location.href = '/eventos'; return; }
@@ -122,11 +126,11 @@ import { ESTADOS_EVENTO } from '../../lib/config';
     document.title = `${contenido(ev.nombre)} · AylluPlay`;
     const img = imagenUrl(ev.imagen);
     $('#d-portada').innerHTML = img ? `<img src="${esc(img)}" alt="" class="h-72 w-full object-cover" />` : portada(ev.tipo, 'h-72');
-    $('#d-badges').innerHTML = badgeTipo(ev.tipo) + badgeEstadoEvento(ev.estado) + (ev.registro_publico ? badge('Registro público', 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300', 'users') : '');
+    $('#d-badges').innerHTML = badgeTipo(ev.tipo) + badgeEstadoEvento(ev.estado, ev) + (ev.registro_publico ? badge('Registro público', 'bg-sky-100 text-sky-700 dark:bg-sky-500/15 dark:text-sky-300', 'users') : '');
     $('#d-nombre').textContent = contenido(ev.nombre);
     $('#d-desc').textContent = contenido(ev.descripcion);
     $('#d-fecha').textContent = rangoFechas(ev.fecha_inicio, ev.fecha_fin);
-    $('#d-hora').textContent = `${hora(ev.hora_inicio)} – ${hora(ev.hora_fin)}`;
+    $('#d-hora').textContent = rangoHoras(ev.hora_inicio, ev.hora_fin);
     $('#d-lugar').textContent = contenido(ev.lugar);
     $('#d-cierre').textContent = ev.cierre_inscripciones ? fecha(ev.cierre_inscripciones, true) : 'Sin fecha de cierre';
     const oc = ocupacion(ev);
@@ -147,7 +151,8 @@ import { ESTADOS_EVENTO } from '../../lib/config';
     $<HTMLAnchorElement>('#a-equipo').href = `/equipos?evento=${id}&nuevo=1`;
     $<HTMLAnchorElement>('#link-equipos').href = `/equipos?evento=${id}`;
     $<HTMLAnchorElement>('#link-part').href = `/participantes?evento=${id}`;
-    $<HTMLAnchorElement>('#a-reclamo').href = `/reclamos?evento=${id}`;
+    // [Evaluación heurística H4] «Enviar observación» abre el formulario con el tipo «Observación» ya elegido
+    $<HTMLAnchorElement>('#a-reclamo').href = `/reclamos?evento=${id}&tipo=observacion`;
     $<HTMLAnchorElement>('#a-editar').href = `/eventos/editar?id=${id}`;
     $<HTMLSelectElement>('#nuevo-estado').value = ev.estado;
     $('#d-contacto').textContent = ev.contacto_nombre;
@@ -164,6 +169,16 @@ import { ESTADOS_EVENTO } from '../../lib/config';
     $('#a-inscribir').setAttribute('aria-disabled', String(bloquear));
     $('#a-inscribir-motivo').textContent = bloquear ? abierta.motivo : '';
     $('#a-inscribir-motivo').classList.toggle('hidden', !bloquear);
+    // [Evaluación heurística H5] «Registrar equipo» seguía activo en eventos finalizados o que no son por equipos
+    const porEquipos = ev.unidad_capacidad === 'equipos';
+    $('#a-equipo').classList.toggle('hidden', !porEquipos);
+    $('#a-equipo').classList.toggle('pointer-events-none', bloquear);
+    $('#a-equipo').classList.toggle('opacity-50', bloquear);
+    $('#a-equipo').setAttribute('aria-disabled', String(bloquear));
+    if (bloquear) $('#a-equipo').removeAttribute('href');
+    $('#a-equipo-motivo').textContent = porEquipos && bloquear ? abierta.motivo : '';
+    $('#a-equipo-motivo').classList.toggle('hidden', !(porEquipos && bloquear));
+    if (bloquear) $('#a-inscribir').removeAttribute('href');
     pintarPasosSiguientes();
 
     $('#cargando').classList.add('hidden');

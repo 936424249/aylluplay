@@ -14,9 +14,12 @@
   --color-brand-200: #fed7aa;
   --color-brand-300: #fdba74;
   --color-brand-400: #fb923c;
-  --color-brand-500: #f97316;
-  --color-brand-600: #ea580c;
-  --color-brand-700: #c2410c;
+  /* [Evaluación heurística H8 · WCAG 2.1 AA] El naranja anterior (#f97316) con texto blanco daba 2,8:1.
+     Ahora el naranja de botones y enlaces es un poco más profundo: 4,5:1 con blanco (texto normal AA). */
+  --color-brand-500: #cf4a0c;
+  --color-brand-600: #b13d09;
+  --color-brand-700: #973408;
+  --color-brand-800: #7c2d0a;
 
   --color-navy-50: #eef4fb;
   --color-navy-100: #d6e3f3;
@@ -40,6 +43,10 @@
   html { @apply scroll-smooth; color-scheme: light; }
   html.dark { color-scheme: dark; }
   body { @apply bg-slate-100 text-slate-800 antialiased dark:bg-navy-950 dark:text-slate-100; }
+  /* [Evaluación heurística H8] Tema oscuro: los textos secundarios grises sin variante oscura quedaban en 3,5:1.
+     Se aclaran para cumplir 4,5:1 sobre el azul marino. */
+  .dark .text-slate-500 { color: var(--color-slate-400); }
+  .dark .text-slate-400 { color: var(--color-slate-300); }
   ::selection { @apply bg-brand-200 text-navy-900; }
   dialog::backdrop { background: rgb(7 20 40 / 0.55); backdrop-filter: blur(2px); }
   [x-cloak] { display: none !important; }
@@ -50,7 +57,7 @@
 }
 
 @layer components {
-  .card { @apply rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-navy-900; }
+  .card { @apply rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-white/15 dark:bg-navy-900; }
   .card-title { @apply flex items-center gap-2 text-lg font-bold text-navy-900 dark:text-white; }
 
   .btn-primary { @apply btn bg-brand-500 text-white shadow-sm shadow-brand-500/30 hover:bg-brand-600; }
@@ -64,6 +71,8 @@
   .label { @apply mb-1.5 block text-sm font-semibold text-navy-900 dark:text-slate-200; }
   .req::after { content: " *"; @apply text-rose-500; }
   .input { @apply w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 transition outline-none focus:border-brand-500 focus:ring-3 focus:ring-brand-500/20 dark:border-white/15 dark:bg-navy-950/60 dark:text-slate-100 dark:placeholder:text-slate-500; }
+  /* Campos de solo lectura: se distinguen a simple vista de los editables */
+  .input.campo-bloqueado { @apply cursor-not-allowed border-dashed bg-slate-100 text-slate-500 focus:ring-0 dark:bg-white/5 dark:text-slate-400; }
   .input.invalido { @apply border-rose-500 focus:border-rose-500 focus:ring-rose-500/20; }
   .input.valido { @apply border-emerald-500; }
   .field-error { @apply mt-1 min-h-4 text-xs font-medium text-rose-600 dark:text-rose-400; }
@@ -77,6 +86,21 @@
   .nav-link.activo { @apply bg-brand-500 font-semibold text-white shadow-lg shadow-brand-500/30; }
 
   .tabla { @apply w-full text-left text-sm; }
+  /* [Evaluación heurística H7/H8] Contenedor de tabla desplazable: se puede enfocar y mover con el teclado */
+  /* Tabla de posiciones: celdas angostas para que entren las 10 columnas sin desplazar */
+  .tabla-compacta :is(th, td) { @apply !px-2; }
+  .tabla-scroll { @apply overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-500; }
+  /* [Evaluación heurística H8] En celulares (y tablets angostas) cada fila se muestra como tarjeta:
+     ya no hay columnas cortadas ni desplazamiento lateral. Cada celda muestra su título con data-etiqueta. */
+  @media (max-width: 1023px) {
+    .tabla-tarjetas thead { @apply sr-only; }
+    .tabla-tarjetas, .tabla-tarjetas tbody, .tabla-tarjetas tr, .tabla-tarjetas td { display: block; width: 100%; }
+    .tabla-tarjetas tr { @apply border-b border-slate-200 px-4 py-3 dark:border-white/10; }
+    .tabla-tarjetas td { @apply flex items-center justify-between gap-3 !border-0 !px-0 !py-1.5 text-right; }
+    .tabla-tarjetas td[data-etiqueta]::before { content: attr(data-etiqueta); @apply shrink-0 text-left text-xs font-bold tracking-wide text-slate-500 uppercase dark:text-slate-400; }
+    .tabla-tarjetas td.td-principal { @apply justify-start text-left; }
+    .tabla-tarjetas td[colspan] { @apply block text-center; }
+  }
   .tabla th { @apply bg-slate-50 px-4 py-3 text-xs font-bold tracking-wide text-navy-900 uppercase dark:bg-white/5 dark:text-slate-300; }
   .tabla td { @apply border-t border-slate-100 px-4 py-3 align-middle dark:border-white/5; }
   .tabla tbody tr { @apply transition hover:bg-slate-50/70 dark:hover:bg-white/[0.03]; }
@@ -98,6 +122,8 @@
   html.modo-facil { font-size: 106.25%; }                 /* 17 px: todo (rem) crece un poco */
   html.modo-facil .avanzado { display: none !important; } /* filtros, exportar, gráficos, secciones técnicas */
   html:not(.modo-facil) .solo-facil { display: none !important; }
+  /* [Evaluación heurística H8/H2] Herramientas de laboratorio y pruebas: no se muestran a los vecinos */
+  html:not(.modo-lab) .solo-lab { display: none !important; }
   html.modo-facil .btn, html.modo-facil .btn-primary, html.modo-facil .btn-outline,
   html.modo-facil .btn-navy, html.modo-facil .btn-danger { min-height: 2.75rem; }
   .tile-facil { @apply rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-navy-900 flex flex-col items-start gap-2 p-5 transition hover:-translate-y-0.5 hover:border-brand-400 hover:shadow-md focus-visible:ring-4 focus-visible:ring-brand-500/40; }

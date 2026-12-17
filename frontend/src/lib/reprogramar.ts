@@ -1,9 +1,10 @@
 import { contenido } from './contenido';
 import { api, ApiError } from './api';
-import { $, toast, conCarga, hoyISO, abrirModal, cerrarModal } from './ui';
+import { $, toast, conCarga, hoyISO, abrirModal, cerrarModal, fecha } from './ui';
+import { t } from './i18n';
 import { Validador, R, type Regla } from './validacion';
 
-let actual: { id: number; nombre: string } | null = null;
+let actual: { id: number; nombre: string; cierre_inscripciones?: string | null } | null = null;
 let alGuardar: () => unknown = () => {};
 let v: Validador | null = null;
 
@@ -21,6 +22,7 @@ function iniciar() {
   g('fecha_inicio').addEventListener('change', () => {
     if (!g('fecha_fin').value || g('fecha_fin').value < g('fecha_inicio').value) g('fecha_fin').value = g('fecha_inicio').value;
     g('fecha_fin').min = g('fecha_inicio').value;
+    pintarCierre();
   });
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -40,7 +42,18 @@ function iniciar() {
   });
 }
 
-export function abrirReprogramar(ev: { id: number; nombre: string; fecha_inicio: string; fecha_fin: string; hora_inicio: string; hora_fin: string }, recargar: () => unknown) {
+/** Muestra cómo quedará el cierre de inscripciones con la nueva fecha (misma regla que el servidor) */
+function pintarCierre() {
+  const caja = $('#rp-cierre');
+  const ini = ($<HTMLFormElement>('#form-reprogramar').elements.namedItem('fecha_inicio') as HTMLInputElement).value;
+  const cierre = actual?.cierre_inscripciones?.slice(0, 10);
+  if (!cierre) { caja.textContent = t('Este evento no tiene fecha de cierre de inscripciones: no cambiará.'); return; }
+  caja.textContent = ini && cierre > ini
+    ? `${t('El cierre de inscripciones cambiará del')} ${fecha(cierre)} ${t('al')} ${fecha(ini)} ${t('(el mismo día del nuevo inicio).')}`
+    : `${t('El cierre de inscripciones se mantiene el')} ${fecha(cierre)}.`;
+}
+
+export function abrirReprogramar(ev: { id: number; nombre: string; fecha_inicio: string; fecha_fin: string; hora_inicio: string; hora_fin: string; cierre_inscripciones?: string | null }, recargar: () => unknown) {
   if (!v) iniciar();
   actual = ev;
   alGuardar = recargar;
@@ -53,5 +66,6 @@ export function abrirReprogramar(ev: { id: number; nombre: string; fecha_inicio:
   g('hora_inicio').value = ev.hora_inicio.slice(0, 5);
   g('hora_fin').value = ev.hora_fin.slice(0, 5);
   g('fecha_inicio').min = hoyISO();
+  pintarCierre();
   abrirModal('modal-reprogramar');
 }

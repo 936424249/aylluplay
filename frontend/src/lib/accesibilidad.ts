@@ -4,6 +4,7 @@
 //  - Atajo de teclado: Alt + C (usuarios que operan solo con teclado)
 // =====================================================================
 import { aplicarTema } from './tema';
+import { t } from './i18n';
 
 const K = 'ap_alto_contraste';
 
@@ -17,8 +18,11 @@ export function aplicarAltoContraste(activo = altoContraste()) {
   aplicarTema();
   document.querySelectorAll<HTMLButtonElement>('[data-alto-contraste]').forEach((b) => {
     b.setAttribute('aria-pressed', String(activo));
-    b.classList.toggle('!bg-black', activo);
-    b.classList.toggle('!text-white', activo);
+    // [Evaluación heurística H1] Antes se pintaba con fondo negro y el texto quedaba negro (ilegible).
+    // Ahora el estado activo se marca con la clase .ac-activo, que en alto contraste usa fondo negro y texto blanco.
+    b.classList.toggle('ac-activo', activo);
+    const txt = b.querySelector('[data-i18n]');
+    if (txt) txt.textContent = t(activo ? 'Alto contraste: activado' : 'Alto contraste');
   });
   const aviso = document.getElementById('aviso-contraste');
   if (aviso) aviso.textContent = activo ? 'Alto contraste activado' : 'Alto contraste desactivado';

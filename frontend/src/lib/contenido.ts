@@ -22,13 +22,24 @@ export function notificacion(texto: string): string {
 export function informarTraduccion(status: unknown) {
   if (idioma() === 'es' || !['disabled', 'partial', 'unavailable'].includes(String(status))) return;
   if (document.getElementById('ap-translation-notice')) return;
+  // [Evaluación heurística H2] Antes el aviso mezclaba quechua con una frase técnica en español
+  // («Traducción local no disponible o incompleta») y aparecía en cada página.
+  // Ahora está escrito por completo en el idioma elegido, explica qué se mantiene igual y se puede cerrar.
+  try { if (sessionStorage.getItem('ap_aviso_traduccion') === '1') return; } catch {}
   const main = document.querySelector('#contenido') ?? document.querySelector('main');
   if (!main) return;
-  const el = document.createElement('p');
+  const el = document.createElement('div');
   el.id = 'ap-translation-notice';
   el.setAttribute('role', 'status');
   el.setAttribute('data-no-traducir', '');
-  el.className = 'mb-3 rounded-xl border border-amber-500/50 p-3 text-sm';
-  el.textContent = idioma() === 'en' ? 'Some new content is shown in its original language. Local translation is unavailable or incomplete.' : 'Wakin musuq willakuyqa qallariy simillanpi rikuchikun. (Traducción local no disponible o incompleta.)';
+  el.className = 'mb-3 flex items-start gap-3 rounded-xl border border-amber-500/50 bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-500/10 dark:text-amber-200';
+  const txt = idioma() === 'en'
+    ? ['Event names, places and descriptions are shown as their organizers wrote them.', 'Close']
+    : ['Raymikunapa sutinkuna, maypi kananku hinaspa willakuyninkunaqa qillqasqanku hinallam rikuchikun.', 'Wichqay'];
+  el.innerHTML = `<span class="flex-1"></span><button type="button" class="shrink-0 rounded-lg px-2 py-1 font-semibold underline"></button>`;
+  (el.firstElementChild as HTMLElement).textContent = txt[0];
+  const b = el.querySelector('button')!;
+  b.textContent = txt[1];
+  b.addEventListener('click', () => { try { sessionStorage.setItem('ap_aviso_traduccion', '1'); } catch {} el.remove(); });
   main.prepend(el);
 }

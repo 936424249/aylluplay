@@ -19,8 +19,10 @@ export function modoFacil(): boolean {
 
 function pintarBotones() {
   const activo = modoFacil();
+  // [Evaluación heurística H4] Solo el interruptor de la barra superior anuncia estado (presionado / no presionado).
+  // El enlace «Activa el modo completo» del menú es una acción simple: antes se anunciaba como «presionado».
   document.querySelectorAll<HTMLButtonElement>('[data-modo-facil]').forEach((b) => {
-    b.setAttribute('aria-pressed', String(activo));
+    if (b.hasAttribute('data-modo-boton')) b.setAttribute('aria-pressed', String(activo));
     const txt = b.querySelector('[data-modo-txt]');
     if (txt) txt.textContent = activo ? t('Modo fácil') : t('Modo completo');
     b.title = activo ? t('Ver todas las opciones (modo completo)') : t('Ver solo lo esencial (modo fácil)');

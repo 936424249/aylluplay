@@ -28,9 +28,10 @@ import BotonAccesibilidad from '../components/BotonAccesibilidad.astro';
       <form id="form-perfil" class="grid gap-x-4 gap-y-2 sm:grid-cols-2">
         <div><label for="nombres" class="label req">Nombres</label><input id="nombres" name="nombres" class="input" data-filtro="letras" maxlength="60" /><p class="field-error" data-error="nombres"></p></div>
         <div><label for="apellidos" class="label req">Apellidos</label><input id="apellidos" name="apellidos" class="input" data-filtro="letras" maxlength="60" /><p class="field-error" data-error="apellidos"></p></div>
-        <div><label for="dni" class="label">DNI</label><input id="dni" class="input bg-slate-50 dark:bg-white/5" disabled /><p class="hint">El DNI no se puede modificar.</p></div>
+        <!-- [Evaluación heurística H1] El DNI y el correo se veían igual que los campos editables: ahora tienen fondo gris, candado y cursor de bloqueo. -->
+        <div><label for="dni" class="label">DNI</label><div class="relative"><input id="dni" class="input campo-bloqueado pr-10" readonly aria-readonly="true" aria-describedby="dni-ayuda" tabindex="-1" /><span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-slate-400"><Icon name="lock" class="w-4 h-4" /></span></div><p id="dni-ayuda" class="hint">El DNI no se puede modificar.</p></div>
         <div><label for="telefono" class="label req">Celular</label><input id="telefono" name="telefono" class="input" data-filtro="digitos" inputmode="numeric" maxlength="9" /><p class="field-error" data-error="telefono"></p></div>
-        <div class="sm:col-span-2"><label for="email" class="label">Correo electrónico</label><input id="email" class="input bg-slate-50 dark:bg-white/5" disabled /></div>
+        <div class="sm:col-span-2"><label for="email" class="label">Correo electrónico</label><div class="relative"><input id="email" class="input campo-bloqueado pr-10" readonly aria-readonly="true" aria-describedby="email-ayuda" tabindex="-1" /><span class="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-slate-400"><Icon name="lock" class="w-4 h-4" /></span></div><p id="email-ayuda" class="hint">El correo es tu usuario para ingresar y no se puede cambiar aquí.</p></div>
         <div class="flex justify-end sm:col-span-2"><button id="btn-perfil" class="btn-primary"><Icon name="save" class="w-4 h-4" />Guardar perfil</button></div>
       </form>
     </section>
@@ -45,7 +46,8 @@ import BotonAccesibilidad from '../components/BotonAccesibilidad.astro';
             <div><label for="confirmar" class="label req">Confirmar</label><input id="confirmar" name="confirmar" type="password" class="input" autocomplete="new-password" maxlength="64" /><p class="field-error" data-error="confirmar"></p></div>
           </div>
           <div id="medidor"></div>
-          <div class="flex justify-end pt-2"><button id="btn-pass" class="btn-navy"><Icon name="lock" class="w-4 h-4" />Actualizar contraseña</button></div>
+          <!-- [Evaluación heurística H1] El botón estaba activo con el formulario vacío: ahora se habilita cuando los tres campos están completos y la nueva contraseña cumple los requisitos. -->
+          <div class="flex flex-wrap items-center justify-end gap-3 pt-2"><p id="pass-estado" class="hint !mt-0 flex-1" aria-live="polite">Completa los tres campos para activar el botón.</p><button id="btn-pass" class="btn-navy" disabled><Icon name="lock" class="w-4 h-4" />Actualizar contraseña</button></div>
         </form>
       </section>
 
@@ -60,7 +62,7 @@ import BotonAccesibilidad from '../components/BotonAccesibilidad.astro';
           <li><kbd class="rounded border px-1.5">Tab</kbd> / <kbd class="rounded border px-1.5">Enter</kbd> · <span data-i18n>Moverse y activar botones</span></li>
           <li><kbd class="rounded border px-1.5">Esc</kbd> · <span data-i18n>Cerrar ventanas</span></li>
                     <li><kbd class="rounded border px-1.5">Alt</kbd> + <kbd class="rounded border px-1.5">N</kbd> · <span data-i18n>Navegar por voz</span></li>
-          <li><kbd class="rounded border px-1.5">Alt</kbd> + <kbd class="rounded border px-1.5">E</kbd> · <span data-i18n>Prueba de expansión +35 %</span></li>
+          <li class="solo-lab"><kbd class="rounded border px-1.5">Alt</kbd> + <kbd class="rounded border px-1.5">E</kbd> · <span data-i18n>Prueba de expansión +35 %</span></li>
         </ul>
       </section>
 
@@ -81,7 +83,7 @@ import BotonAccesibilidad from '../components/BotonAccesibilidad.astro';
           <div class="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><dt class="text-xs text-slate-500" data-i18n>Hora</dt><dd id="ej-hora" class="mt-1 font-bold"></dd><dd id="ej-hora-f" class="text-[11px] text-slate-400"></dd></div>
           <div class="rounded-xl bg-slate-50 p-3 dark:bg-white/5"><dt class="text-xs text-slate-500" data-i18n>Moneda</dt><dd id="ej-moneda" class="mt-1 font-bold"></dd><dd class="text-[11px] text-slate-400">PEN</dd></div>
         </dl>
-                <label class="mt-5 flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-slate-300 p-4 dark:border-white/15">
+        <label class="solo-lab mt-5 flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-slate-300 p-4 dark:border-white/15">
           <span class="text-brand-500"><Icon name="sliders" /></span>
           <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white" data-i18n>Prueba de expansión de texto (+35 %)</b><span class="text-xs text-slate-500 dark:text-slate-400" data-i18n>Alarga todos los textos para comprobar que ningún botón se desborde. Atajo: Alt + E.</span></span>
           <input type="checkbox" id="prueba-expansion" class="peer sr-only" /><span class="switch"></span>
@@ -101,7 +103,7 @@ import BotonAccesibilidad from '../components/BotonAccesibilidad.astro';
           <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white" data-i18n>Reducir movimiento</b><span class="text-xs text-slate-500 dark:text-slate-400" data-i18n>Quita deslizamientos y animaciones; los cambios aparecen al instante. Útil si el movimiento te marea o distrae.</span></span>
           <input type="checkbox" class="peer sr-only" data-reducir-mov /><span class="switch"></span>
         </label>
-        <details class="mt-4 text-sm">
+        <details class="solo-lab mt-4 text-sm">
           <summary class="cursor-pointer font-semibold text-navy-800 dark:text-slate-200" data-i18n>Ver la ficha de movimiento (Motion Spec)</summary>
           <div class="mt-3 overflow-x-auto"><table class="tabla text-xs" id="tabla-motion"></table></div>
         </details>
@@ -110,11 +112,20 @@ import BotonAccesibilidad from '../components/BotonAccesibilidad.astro';
       <section class="card p-6">
         <h2 class="card-title mb-5"><Icon name="bell" class="w-5 h-5 text-brand-500" />Sonido y vibración</h2>
         <PreferenciasFeedback />
-        <a href="/laboratorio" class="btn-outline btn-sm mt-4"><Icon name="sliders" class="w-4 h-4" />Probar las firmas en el laboratorio</a>
+        <a href="/laboratorio" class="solo-lab btn-outline btn-sm mt-4"><Icon name="sliders" class="w-4 h-4" />Probar las firmas en el laboratorio</a>
       </section>
 
-      <!-- Actividad 24: pruebas de las experiencias de recuperación -->
-      <section class="card p-6 avanzado">
+      <!-- [Evaluación heurística H2/H8] Herramientas para las prácticas del curso: ocultas por defecto -->
+      <section class="card p-6">
+        <h2 class="card-title mb-2"><Icon name="sliders" class="w-5 h-5 text-brand-500" /><span data-i18n>Herramientas de laboratorio</span></h2>
+        <label class="flex cursor-pointer items-center gap-4 rounded-xl border border-slate-200 p-4 dark:border-white/10">
+          <span class="flex-1"><b class="block text-sm text-navy-900 dark:text-white" data-i18n>Mostrar herramientas de laboratorio y pruebas</b><span class="text-xs text-slate-500 dark:text-slate-400" data-i18n>Solo para el equipo del proyecto: laboratorio multimodal, pruebas con usuarios y simulación de fallos. Los vecinos no las necesitan.</span></span>
+          <input type="checkbox" id="modo-lab" class="peer sr-only" /><span class="switch"></span>
+        </label>
+      </section>
+
+      <!-- Actividad 24: pruebas de las experiencias de recuperación (solo con herramientas de laboratorio) -->
+      <section class="card p-6 solo-lab">
         <h2 class="card-title mb-2"><Icon name="server" class="w-5 h-5 text-brand-500" /><span data-i18n>Pruebas de recuperación</span></h2>
         <p class="mb-4 text-sm text-slate-600 dark:text-slate-300" data-i18n>Comprueba cómo responde AylluPlay ante una página inexistente, un fallo del servidor o la pérdida de conexión.</p>
         <label for="simular-fallo" class="flex cursor-pointer items-center gap-4 rounded-xl border border-dashed border-slate-300 p-4 dark:border-white/15">
@@ -175,6 +186,15 @@ import BotonAccesibilidad from '../components/BotonAccesibilidad.astro';
   // Ficha de movimiento (Actividad 22)
   $('#tabla-motion').innerHTML = `<thead><tr><th>${tr('Componente')}</th><th>${tr('Duración')}</th><th>${tr('Curva')}</th><th>${tr('Física y dirección')}</th><th>${tr('Objetivo')}</th></tr></thead><tbody>${MOTION_SPEC.map((m) => `<tr><td class="font-semibold">${tr(m.componente)}</td><td>${tr(m.duracion)}</td><td class="font-mono" data-no-traducir>${m.curva}</td><td>${tr(m.fisica)}</td><td>${tr(m.objetivo)}</td></tr>`).join('')}</tbody>`;
 
+  // Herramientas de laboratorio (ocultas por defecto)
+  const chkLab = $<HTMLInputElement>('#modo-lab');
+  chkLab.checked = document.documentElement.classList.contains('modo-lab');
+  chkLab.addEventListener('change', () => {
+    try { localStorage.setItem('ap_lab', chkLab.checked ? '1' : '0'); } catch {}
+    document.documentElement.classList.toggle('modo-lab', chkLab.checked);
+    toast(tr(chkLab.checked ? 'Herramientas de laboratorio visibles en el menú' : 'Herramientas de laboratorio ocultas'), 'info');
+  });
+
   // Simulación de fallos (Actividad 24)
   const chkSim = $<HTMLInputElement>('#simular-fallo'), selSim = $<HTMLSelectElement>('#simular-codigo');
   const simActual = sessionStorage.getItem('ap_simular_fallo');
@@ -195,7 +215,7 @@ import BotonAccesibilidad from '../components/BotonAccesibilidad.astro';
   function pintarUsuario(u: Usuario) {
     $('#p-avatar').textContent = iniciales(`${u.nombres} ${u.apellidos}`);
     $('#p-nombre').textContent = `${u.nombres} ${u.apellidos}`;
-    $('#p-rol').textContent = u.rol === 'admin' ? 'Administrador' : 'Organizador';
+    $('#p-rol').textContent = tr(u.rol === 'admin' ? 'Administrador' : 'Usuario');
     for (const k of ['nombres', 'apellidos', 'dni', 'telefono', 'email'] as const) $<HTMLInputElement>(`#${k}`).value = u[k];
   }
   api<Usuario>('/auth/me').then((u) => { sesion.actualizarUsuario(u); pintarUsuario(u); }).catch((e) => toast(e.message, 'error'));
@@ -227,13 +247,22 @@ import BotonAccesibilidad from '../components/BotonAccesibilidad.astro';
     confirmar: [R.requerido('Confirma la contraseña'), R.igualA('nueva', 'Las contraseñas no coinciden')],
   });
   medidorPassword($<HTMLInputElement>('#nueva'), $('#medidor'));
+  // Habilita «Actualizar contraseña» solo cuando el formulario está listo para enviarse
+  const revisarPass = () => {
+    const a = (fw.actual as HTMLInputElement).value, n = (fw.nueva as HTMLInputElement).value, c = (fw.confirmar as HTMLInputElement).value;
+    const fuerte = n.length >= 8 && /[A-Z]/.test(n) && /[a-z]/.test(n) && /\d/.test(n) && /[^A-Za-z0-9]/.test(n);
+    const listo = !!a && fuerte && n === c && n !== a;
+    $<HTMLButtonElement>('#btn-pass').disabled = !listo;
+    $('#pass-estado').textContent = tr(!a || !n || !c ? 'Completa los tres campos para activar el botón.' : !fuerte ? 'La nueva contraseña aún no cumple todos los requisitos.' : n !== c ? 'La confirmación no coincide con la nueva contraseña.' : n === a ? 'La nueva contraseña debe ser distinta a la actual.' : 'Todo listo: ya puedes actualizar tu contraseña.');
+  };
+  fw.addEventListener('input', revisarPass);
   fw.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!vw.validarTodo()) return;
     await conCarga($<HTMLButtonElement>('#btn-pass'), async () => {
       try {
         await api('/auth/password', { method: 'PUT', body: Object.fromEntries(new FormData(fw)) });
-        fw.reset(); vw.limpiar(); $('#nueva').dispatchEvent(new Event('input'));
+        fw.reset(); vw.limpiar(); $('#nueva').dispatchEvent(new Event('input', { bubbles: true }));
         toast('Contraseña actualizada');
       } catch (err) { if (err instanceof ApiError) vw.errores(err.errores); toast((err as Error).message, 'error'); }
     });

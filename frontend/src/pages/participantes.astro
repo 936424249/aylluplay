@@ -24,7 +24,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     <form id="filtros" class="mt-4 grid gap-3 md:grid-cols-[2fr_1fr_1fr_auto] [.modo-facil_&]:md:grid-cols-[1fr_auto]">
       <div class="relative">
         <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" class="w-4 h-4" /></span>
-        <input name="q" type="search" class="input pl-10" placeholder="Buscar participante por nombre, DNI o equipo..." maxlength="60" />
+        <input name="q" type="search" class="input pl-10" placeholder="Nombre, DNI o equipo" maxlength="60" aria-label="Buscar participante por nombre, DNI o equipo" />
       </div>
       <select name="estado" class="avanzado input" aria-label="Estado de inscripción"><option value="">Todos los estados</option>{Object.entries(ESTADOS_PART).map(([k, e]) => <option value={k}>{e.label}</option>)}</select>
       <select name="categoria" class="avanzado input" aria-label="Categoría"><option value="">Todas las categorías</option>{Object.entries(CATEGORIAS).map(([k, c]) => <option value={k}>{c.label}</option>)}</select>
@@ -36,19 +36,26 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     <div class="min-w-0">
       <div id="stats" class="avanzado mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
 
-      <div class="mb-3 flex flex-wrap items-center gap-2" role="tablist">
-        <button class="chip-tab" role="tab" aria-selected="true" data-tab="lista"><Icon name="users" class="w-4 h-4" /><span>Participantes (<span id="n-part">0</span>)</span></button>
-        <a id="tab-equipos" href="/equipos" class="avanzado chip-tab"><Icon name="team" class="w-4 h-4" /><span>Equipos (<span id="n-eq">0</span>)</span></a>
-        <!-- [Norman · Conductual] El usuario puede seguir el estado de lo que registró -->
-        <button id="btn-mias" type="button" class="chip-tab solo-usuario" aria-selected="false" aria-pressed="false"><Icon name="idCard" class="w-4 h-4" />Mis inscripciones</button>
+      <!-- [Evaluación heurística H4] Antes mezclaba una pestaña, un enlace y un botón dentro de la misma lista de pestañas
+           y el lector de pantalla no sabía cuál estaba elegida. Ahora «Todas» y «Mis inscripciones» son dos pestañas reales
+           (aria-selected) y «Equipos» es un enlace aparte. -->
+      <div class="mb-3 flex flex-wrap items-center gap-2">
+        <div class="flex flex-wrap gap-2" role="tablist" aria-label="Qué inscripciones ver">
+          <button id="tab-todas" type="button" class="chip-tab" role="tab" aria-selected="true" aria-controls="tabla-part"><Icon name="users" class="w-4 h-4" /><span>Participantes (<span id="n-part">0</span>)</span></button>
+          <!-- [Norman · Conductual] El usuario puede seguir el estado de lo que registró -->
+          <button id="btn-mias" type="button" class="chip-tab solo-usuario" role="tab" aria-selected="false" aria-controls="tabla-part"><Icon name="idCard" class="w-4 h-4" />Mis inscripciones</button>
+        </div>
+        <a id="tab-equipos" href="/equipos" class="avanzado btn-outline btn-sm"><Icon name="team" class="w-4 h-4" /><span>Ver equipos (<span id="n-eq">0</span>)</span></a>
         <button id="btn-csv" class="avanzado btn-outline btn-sm ml-auto"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar</button>
       </div>
 
+      <!-- [Evaluación heurística H8] La tabla cortaba «Estado» y «Acciones» a 1440 px: ahora se puede desplazar con el teclado,
+           la fecha de registro solo aparece en pantallas muy anchas y en celulares cada fila es una tarjeta. -->
       <div class="card overflow-hidden">
-        <div class="overflow-x-auto">
-          <table class="tabla" id="tabla-part">
-            <thead><tr><th>#</th><th>Participante</th><th>Documento / Contacto</th><th>Equipo</th><th>Categoría</th><th>Fecha de registro</th><th>Estado</th><th class="text-right">Acciones</th></tr></thead>
-            <tbody id="tbody"></tbody>
+        <div class="tabla-scroll" tabindex="0" role="region" aria-label="Tabla de participantes">
+          <table class="tabla tabla-tarjetas" id="tabla-part">
+            <thead><tr><th>#</th><th>Participante</th><th>Documento / Contacto</th><th>Equipo</th><th>Categoría</th><th class="hidden 2xl:table-cell">Fecha de registro</th><th>Estado</th><th class="text-right" id="th-acciones">Acciones</th></tr></thead>
+            <tbody id="tbody">{Array.from({ length: 8 }).map(() => <tr class="fila-esqueleto" aria-hidden="true">{Array.from({ length: 8 }).map((_, c) => <td><div class={`skeleton h-3 ${c === 1 ? "w-36" : "w-16"}`}></div></td>)}</tr>)}</tbody>
           </table>
         </div>
         <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-sm dark:border-white/5">
@@ -83,7 +90,9 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
         <div class="modal-head"><h3 id="mp-titulo" class="card-title"><Icon name="userPlus" class="w-5 h-5 text-brand-500" />Agregar participante</h3><button type="button" class="btn-ghost" data-cerrar aria-label="Cerrar"><Icon name="x" /></button></div>
         <div class="modal-body grid gap-x-4 gap-y-2 sm:grid-cols-2">
           <p id="mp-aviso" class="mb-2 hidden items-start gap-2 rounded-xl bg-amber-50 px-3 py-2.5 text-sm text-amber-800 sm:col-span-2 dark:bg-amber-500/10 dark:text-amber-200" role="status"></p>
-          <div class="sm:col-span-2"><label for="mp-evento" class="label req">Evento</label><select id="mp-evento" name="evento_id" class="input"></select><p class="hint solo-usuario">Los eventos con inscripciones cerradas o cupo lleno aparecen deshabilitados.</p><p class="field-error" data-error="evento_id"></p></div>
+          <div class="sm:col-span-2"><label for="mp-evento" class="label req">Evento</label><select id="mp-evento" name="evento_id" class="input"></select><p class="hint solo-usuario">Los eventos con inscripciones cerradas o cupo lleno aparecen deshabilitados.</p><p class="field-error" data-error="evento_id"></p>
+            <!-- [Evaluación heurística H3] Consultar el horario, el lugar o las condiciones sin perder lo que ya escribiste -->
+            <a id="mp-ver-evento" href="/eventos" target="_blank" rel="noopener" class="mt-1 hidden items-center gap-1 text-sm font-semibold text-navy-600 underline dark:text-brand-400"><Icon name="eye" class="w-4 h-4" /><span>Ver detalles del evento</span><span class="text-xs font-normal">(se abre en otra pestaña; tus datos se conservan aquí)</span></a></div>
           <div><label for="mp-nombres" class="label req">Nombres</label><input id="mp-nombres" name="nombres" class="input" data-filtro="letras" maxlength="60" /><p class="field-error" data-error="nombres"></p></div>
           <div><label for="mp-apellidos" class="label req">Apellidos</label><input id="mp-apellidos" name="apellidos" class="input" data-filtro="letras" maxlength="60" /><p class="field-error" data-error="apellidos"></p></div>
           <div><label for="mp-dni" class="label req">DNI</label><input id="mp-dni" name="dni" class="input" data-filtro="digitos" inputmode="numeric" maxlength="8" placeholder="8 dígitos" /><p class="field-error" data-error="dni"></p></div>
@@ -117,7 +126,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
   import { api, sesion, ApiError } from '../lib/api';
   import { icon } from '../lib/icons';
   import { ESTADOS_PART, CATEGORIAS, TIPOS } from '../lib/config';
-  import { $, esc, toast, confirmar, conCarga, qs, fecha, rangoFechas, avatar, badge, badgeEstadoEvento, vacio, abrirModal, descargarCSV, hoyISO, limpiarAlertas } from '../lib/ui';
+  import { $, esc, toast, confirmar, conCarga, qs, fecha, rangoFechas, avatar, badge, badgeEstadoEvento, vacio, abrirModal, descargarCSV, hoyISO, limpiarAlertas, filasEsqueleto, ocupado } from '../lib/ui';
   import { feedback } from '../lib/feedback';
   // [Actividad multimodal] botón con redundancia sensorial (visual + sonido + vibración)
   import { htmlBotonMultimodal, ejecutarMultimodal, activarPresion } from '../lib/multimodal';
@@ -125,6 +134,8 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
   import { llenarEventos } from '../lib/selector';
   import { inscripcionAbierta, type Evento } from '../lib/eventos';
   import { abrirConstancia, codigoInscripcion } from '../lib/constancia';
+  import { t as tr } from '../lib/i18n';
+  if (!sesion.esAdmin()) document.getElementById('th-acciones')!.textContent = tr('Constancia');
 
   const admin = sesion.esAdmin();
   const selEvento = $<HTMLSelectElement>('#sel-evento');
@@ -141,7 +152,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
 
   async function iniciar() {
     eventos = await llenarEventos(selEvento, { vacio: 'Todos los eventos', preferido: qs('evento') });
-    if (soloMias) selEvento.value = '';
+    if (soloMias || qs('evento') === 'todos') selEvento.value = '';
     else if (!qs('evento') && eventos.length) {
       const prox = eventos.find((e) => e.fecha_fin >= hoyISO() && e.estado !== 'cancelado');
       if (prox) selEvento.value = String(prox.id);
@@ -167,7 +178,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     $('#info-evento').innerHTML = ev
       ? `<span class="flex items-center gap-1.5">${icon('calendar', 'w-4 h-4 text-slate-400')}${esc(rangoFechas(ev.fecha_inicio, ev.fecha_fin))}</span>
          <span class="flex items-center gap-1.5">${icon('mapPin', 'w-4 h-4 text-slate-400')}${esc(contenido(ev.lugar))}</span>
-         <span class="flex items-center gap-1.5">${icon(TIPOS[ev.tipo].icon, 'w-4 h-4 text-slate-400')}${TIPOS[ev.tipo].label}</span>${badgeEstadoEvento(ev.estado)}`
+         <span class="flex items-center gap-1.5">${icon(TIPOS[ev.tipo].icon, 'w-4 h-4 text-slate-400')}${TIPOS[ev.tipo].label}</span>${badgeEstadoEvento(ev.estado, ev)}`
       : '';
     const qEv = id ? `?evento_id=${id}` : '';
     $<HTMLAnchorElement>('#tab-equipos').href = `/equipos${id ? '?evento=' + id : ''}`;
@@ -201,34 +212,39 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     const limit = Number($<HTMLSelectElement>('#limite').value);
     p.set('page', String(pagina));
     p.set('limit', String(limit));
-    const r = await api<{ data: any[]; total: number; paginas: number }>(`/participantes?${p}`);
+    // Skeleton Screen: filas con la forma de la tabla mientras responde el backend
+    $('#tbody').innerHTML = filasEsqueleto(Math.min(limit, 10), 8);
+    ocupado('#tabla-part', true);
+    const r = await api<{ data: any[]; total: number; paginas: number }>(`/participantes?${p}`).finally(() => ocupado('#tabla-part', false));
     if (pagina > r.paginas) { pagina = r.paginas; return cargarTabla(); }
     filas = r.data;
     $('#n-part').textContent = String(r.total);
     const desde = (pagina - 1) * limit;
     $('#tbody').innerHTML = r.data.length
       ? r.data.map((x, i) => `<tr>
-          <td class="text-slate-500">${desde + i + 1}</td>
-          <td><div class="flex items-center gap-3">${avatar(x.nombres + ' ' + x.apellidos)}<div><p class="font-bold whitespace-nowrap text-navy-900 dark:text-white">${esc(x.nombres)} ${esc(x.apellidos)}</p>${selEvento.value ? '' : `<p class="text-xs text-slate-500">${esc(contenido(x.evento))}</p>`}</div></div></td>
-          <td class="whitespace-nowrap"><p class="text-xs">DNI: ${ocultar(x.dni, x)}</p><p class="flex items-center gap-1 text-xs text-emerald-600">${icon('whatsapp', 'w-3.5 h-3.5')}+51 ${ocultar(x.telefono, x)}</p></td>
-          <td class="whitespace-nowrap">${x.equipo ? `<span class="flex items-center gap-2">${icon('shield', 'w-4 h-4 text-slate-400')}${esc(contenido(x.equipo))}</span>` : '<span class="text-slate-400">Individual</span>'}</td>
-          <td>${badge(CATEGORIAS[x.categoria].label, CATEGORIAS[x.categoria].cls)}</td>
-          <td class="whitespace-nowrap">${fecha(x.creado_en.slice(0, 10))}</td>
-          <td class="whitespace-nowrap">${badge(ESTADOS_PART[x.estado].label, ESTADOS_PART[x.estado].cls, ESTADOS_PART[x.estado].icon)}${x.asistio ? `<span class="ml-1 text-emerald-600" title="Asistió">${icon('checkCircle', 'inline w-4 h-4')}</span>` : ''}</td>
-          <td class="text-right whitespace-nowrap">${admin
+          <td class="text-slate-500 max-lg:!hidden">${desde + i + 1}</td>
+          <td class="td-principal"><div class="flex items-center gap-3">${avatar(x.nombres + ' ' + x.apellidos)}<div><p class="font-bold whitespace-nowrap text-navy-900 dark:text-white">${esc(x.nombres)} ${esc(x.apellidos)}</p>${selEvento.value ? '' : `<p class="text-xs text-slate-500">${esc(contenido(x.evento))}</p>`}</div></div></td>
+          <td data-etiqueta="${tr('Documento')}" class="whitespace-nowrap"><p class="text-xs">DNI: ${ocultar(x.dni, x)}</p><p class="flex items-center gap-1 text-xs text-emerald-600">${icon('whatsapp', 'w-3.5 h-3.5')}+51 ${ocultar(x.telefono, x)}</p></td>
+          <td data-etiqueta="${tr('Equipo')}" class="whitespace-nowrap">${x.equipo ? `<span class="flex items-center gap-2">${icon('shield', 'w-4 h-4 text-slate-400')}${esc(contenido(x.equipo))}</span>` : '<span class="text-slate-400">Individual</span>'}</td>
+          <td data-etiqueta="${tr('Categoría')}">${badge(CATEGORIAS[x.categoria].label, CATEGORIAS[x.categoria].cls)}</td>
+          <td data-etiqueta="${tr('Fecha de registro')}" class="hidden whitespace-nowrap 2xl:table-cell">${fecha(x.creado_en.slice(0, 10))}</td>
+          <td data-etiqueta="${tr('Estado')}" class="whitespace-nowrap">${badge(ESTADOS_PART[x.estado].label, ESTADOS_PART[x.estado].cls, ESTADOS_PART[x.estado].icon)}${x.asistio ? `<span class="ml-1 text-emerald-600" title="Asistió">${icon('checkCircle', 'inline w-4 h-4')}</span>` : ''}</td>
+          <td data-etiqueta="${tr(admin ? 'Acciones' : 'Constancia')}" class="text-right whitespace-nowrap">${admin
             ? `${x.estado === 'pendiente'
                 ? /* [Norman · Conductual] Confirmar/rechazar a la vista, no escondido en el menú ⋯ */
                   `${htmlBotonMultimodal('Aprobar', `data-rapido="confirmado" data-id="${x.id}"`, `la inscripción de ${esc(x.nombres)} ${esc(x.apellidos)}`)}<button class="btn-ghost btn-sm !text-rose-600 hover:!bg-rose-50 dark:hover:!bg-rose-500/10" data-rapido="rechazado" data-id="${x.id}" title="Rechazar inscripción" aria-label="Rechazar inscripción de ${esc(x.nombres)}">${icon('x', 'w-4 h-4')}</button>`
                 : ''}<div class="relative inline-block"><button class="btn-ghost" data-menu="${x.id}" aria-label="Más acciones">${icon('more')}</button></div>`
             : x.registrado_por === yo?.id
-              ? `<button class="btn-ghost btn-sm" data-constancia="${x.id}" title="Descargar constancia" aria-label="Constancia de ${esc(x.nombres)}">${icon('printer', 'w-4 h-4')}</button>`
-              : '<span class="text-xs text-slate-400">—</span>'}</td>
+              ? `<button class="btn-ghost btn-sm" data-constancia="${x.id}" aria-label="Constancia de ${esc(x.nombres)}">${icon('printer', 'w-4 h-4')}<span>${tr('Descargar')}</span></button>`
+              /* [Evaluación heurística H1] Antes solo había un guion «—» sin explicación */
+              : `<span class="text-xs text-slate-500 dark:text-slate-400">${tr('Solo quien la registró')}</span>`}</td>
         </tr>`).join('')
       : `<tr><td colspan="8">${vacio(soloMias ? 'Aún no registraste inscripciones. Usa “Agregar participante” para empezar.' : 'No hay participantes con esos filtros', 'users')}</td></tr>`;
     $('#pag-info').textContent = r.total ? `Mostrando ${desde + 1} – ${desde + r.data.length} de ${r.total} participantes` : 'Sin resultados';
     // paginación
     const btn = (n: number | string, activo = false, des = false, ic?: string) =>
-      `<button class="flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-semibold ${activo ? 'bg-blue-600 text-white' : 'border border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5'} ${des ? 'pointer-events-none opacity-40' : ''}" data-pag="${n}">${ic ? icon(ic, 'w-4 h-4') : n}</button>`;
+      // [Evaluación heurística H4] Las flechas no tenían nombre: ahora dicen «Página anterior / siguiente»
+      `<button type="button" class="flex h-9 min-w-9 items-center justify-center rounded-lg px-2 text-sm font-semibold ${activo ? 'bg-blue-600 text-white' : 'border border-slate-200 hover:bg-slate-50 dark:border-white/10 dark:hover:bg-white/5'} ${des ? 'pointer-events-none opacity-40' : ''}" data-pag="${n}" aria-label="${ic === 'chevronLeft' ? tr('Página anterior') : ic === 'chevronRight' ? tr('Página siguiente') : `${tr('Página')} ${n}`}" ${activo ? 'aria-current="page"' : ''} ${des ? 'aria-disabled="true" tabindex="-1"' : ''}>${ic ? icon(ic, 'w-4 h-4') : n}</button>`;
     const nums: (number | string)[] = [];
     for (let k = 1; k <= r.paginas; k++) if (k === 1 || k === r.paginas || Math.abs(k - pagina) <= 1) nums.push(k); else if (nums[nums.length - 1] !== '…') nums.push('…');
     $('#paginacion').innerHTML = btn(pagina - 1, false, pagina <= 1, 'chevronLeft')
@@ -272,13 +288,12 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     if (!abrirConstancia(x, ev)) toast('Permite las ventanas emergentes para ver la constancia', 'error');
   }
 
-  // "Mis inscripciones"
+  // "Mis inscripciones" / "Todas": dos pestañas
   function pintarMias() {
-    const b = document.getElementById('btn-mias');
-    if (!b) return;
-    b.setAttribute('aria-selected', String(soloMias));
-    b.setAttribute('aria-pressed', String(soloMias));
+    document.getElementById('btn-mias')?.setAttribute('aria-selected', String(soloMias));
+    document.getElementById('tab-todas')?.setAttribute('aria-selected', String(!soloMias));
   }
+  document.getElementById('tab-todas')?.addEventListener('click', () => { if (soloMias) document.getElementById('btn-mias')?.click(); });
   document.getElementById('btn-mias')?.addEventListener('click', () => {
     soloMias = !soloMias;
     if (soloMias) selEvento.value = '';
@@ -380,7 +395,13 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     }).join('');
     if (preferido) selEq.value = preferido;
   }
-  $('#mp-evento').addEventListener('change', () => cargarEquiposModal());
+  function enlaceEvento() {
+    const id = $<HTMLSelectElement>('#mp-evento').value, a = $<HTMLAnchorElement>('#mp-ver-evento');
+    a.href = `/eventos/detalle?id=${id}`;
+    a.classList.toggle('hidden', !id);
+    a.classList.toggle('inline-flex', !!id);
+  }
+  $('#mp-evento').addEventListener('change', () => { cargarEquiposModal(); enlaceEvento(); });
 
   function mostrarPaso(ok: boolean) {
     $('#paso-form').classList.toggle('hidden', ok);
@@ -405,6 +426,7 @@ import { ESTADOS_PART, CATEGORIAS } from '../lib/config';
     aviso.classList.toggle('hidden', !(motivo && !motivo.ok));
     aviso.classList.toggle('flex', !!(motivo && !motivo.ok));
     cargarEquiposModal();
+    enlaceEvento();
     abrirModal('modal-part');
   }
   async function abrirEditar(x: any) {

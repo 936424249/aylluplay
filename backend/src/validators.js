@@ -87,6 +87,14 @@ export const cambioPasswordSchema = z
 export const TIPOS_EVENTO = ['deportivo', 'recreativo', 'comunitario', 'cultural', 'solidario', 'reunion'];
 export const ESTADOS_EVENTO = ['borrador', 'publicado', 'en_curso', 'finalizado', 'cancelado'];
 
+/** Texto de relleno: una letra repetida 4+ veces, menos de 3 letras distintas o una sílaba repetida («asdasdasd») */
+export function pareceRelleno(v) {
+  const x = String(v ?? '').trim().toLowerCase();
+  if (!x) return false;
+  const letras = x.replace(/[^a-záéíóúñü]/g, '');
+  return /([a-záéíóúñü])\1{3,}/.test(x) || new Set(letras).size < 3 || /^(.{1,3})\1{2,}$/.test(x.replace(/\s/g, ''));
+}
+
 export function eventoSchema({ esNuevo }) {
   return z
     .object({
@@ -111,6 +119,10 @@ export function eventoSchema({ esNuevo }) {
     })
     .superRefine((d, ctx) => {
       const hoy = hoyLima();
+      // [Evaluación heurística H2/H5] No se publican textos de prueba («qqqqqq») ni descripciones que repiten el nombre
+      if (pareceRelleno(d.nombre)) ctx.addIssue({ code: 'custom', path: ['nombre'], message: 'Escribe un nombre que la comunidad entienda, por ejemplo «Copa Interbarrios de Vóley»' });
+      if (pareceRelleno(d.descripcion)) ctx.addIssue({ code: 'custom', path: ['descripcion'], message: 'La descripción parece de prueba: explica qué se hará y para quién' });
+      else if (d.descripcion.trim().toLowerCase() === d.nombre.trim().toLowerCase()) ctx.addIssue({ code: 'custom', path: ['descripcion'], message: 'La descripción no puede ser igual al nombre: explica qué se hará y para quién' });
       if (esNuevo && d.fecha_inicio < hoy) ctx.addIssue({ code: 'custom', path: ['fecha_inicio'], message: 'La fecha del evento no puede ser anterior a hoy' });
       if (d.fecha_fin < d.fecha_inicio) ctx.addIssue({ code: 'custom', path: ['fecha_fin'], message: 'La fecha de fin no puede ser anterior a la de inicio' });
       if (d.fecha_fin === d.fecha_inicio && d.hora_fin.slice(0, 5) <= d.hora_inicio.slice(0, 5))
@@ -174,8 +186,8 @@ export const partidoSchema = z
   .refine((d) => d.local_id !== d.visitante_id, { path: ['visitante_id'], message: 'Un equipo no puede jugar contra sí mismo' });
 
 export const resultadoSchema = z.object({
-  goles_local: z.coerce.number({ error: 'Marcador inválido' }).int('Solo números enteros').min(0, 'No puede ser negativo').max(99, 'Marcador demasiado alto'),
-  goles_visitante: z.coerce.number({ error: 'Marcador inválido' }).int('Solo números enteros').min(0, 'No puede ser negativo').max(99, 'Marcador demasiado alto'),
+  goles_local: z.coerce.number({ error: 'Marcador inválido' }).int('Solo números enteros').min(0, 'No puede ser negativo').max(199, 'Marcador demasiado alto'),
+  goles_visitante: z.coerce.number({ error: 'Marcador inválido' }).int('Solo números enteros').min(0, 'No puede ser negativo').max(199, 'Marcador demasiado alto'),
 });
 
 // ---------- Reclamos ----------

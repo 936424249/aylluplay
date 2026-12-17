@@ -113,3 +113,6 @@ export function humanizar(status: number, mensaje: string): string {
   if (status >= 500 && /error|fall|exception|sql|stack/i.test(mensaje)) return MICROCOPY[1].ahora;
   return mensaje;
 }
+
+/** Envío guardado en la cola sin conexión: no es un error, se informa como aviso */
+export const MSJ_EN_COLA = 'Estás sin conexión. Guardamos lo que enviaste en este dispositivo y se enviará solo cuando vuelva la red.';

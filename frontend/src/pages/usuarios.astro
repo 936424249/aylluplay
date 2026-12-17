@@ -10,20 +10,24 @@ import Icon from '../components/Icon.astro';
 
   <div id="stats" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
 
-  <div class="card mb-4 grid gap-3 p-4 md:grid-cols-[2fr_1fr_auto]">
+  <div class="card mb-4 grid gap-3 p-4 md:grid-cols-[2fr_1fr_1fr_auto]">
     <div class="relative">
       <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" class="w-4 h-4" /></span>
-      <input id="q" type="search" class="input pl-10" placeholder="Buscar por nombre, DNI o correo..." />
+      <input id="q" type="search" class="input pl-10" placeholder="Buscar por nombre, DNI o correo..." aria-label="Buscar usuarios" />
     </div>
     <select id="rol" class="input" aria-label="Rol"><option value="">Todos los roles</option><option value="admin">Administradores</option><option value="usuario">Usuarios</option></select>
+    <select id="estado-cuenta" class="input" aria-label="Estado de la cuenta"><option value="">Activas y desactivadas</option><option value="1">Solo activas</option><option value="0">Solo desactivadas</option></select>
     <button id="csv" class="btn-outline"><Icon name="sheet" class="w-4 h-4 text-emerald-600" />Exportar</button>
   </div>
 
+  <!-- [Evaluación heurística H8] La tabla cortaba «Cuenta activa» y «Acciones» incluso a 1440 px.
+       Ahora tiene menos columnas (DNI y celular juntos), la fecha de registro solo en pantallas muy anchas
+       y en celulares cada usuario se ve como tarjeta. -->
   <div class="card overflow-hidden">
-    <div class="overflow-x-auto">
-      <table class="tabla">
-        <thead><tr><th>Usuario</th><th>DNI</th><th>Contacto</th><th>Eventos</th><th>Registro</th><th>Rol</th><th>Activo</th><th class="text-right">Acciones</th></tr></thead>
-        <tbody id="tbody"></tbody>
+    <div class="tabla-scroll" tabindex="0" role="region" aria-label="Tabla de usuarios">
+      <table class="tabla tabla-tarjetas" id="tabla-usuarios">
+        <thead><tr><th>Usuario</th><th>DNI y celular</th><th class="text-center">Eventos</th><th class="hidden 2xl:table-cell">Registro</th><th>Rol</th><th>Cuenta</th><th class="text-right">Eliminar</th></tr></thead>
+        <tbody id="tbody">{Array.from({ length: 8 }).map(() => <tr class="fila-esqueleto" aria-hidden="true">{Array.from({ length: 7 }).map((_, c) => <td><div class={`skeleton h-3 ${c === 0 ? "w-36" : "w-14"}`}></div></td>)}</tr>)}</tbody>
       </table>
     </div>
   </div>
@@ -32,13 +36,15 @@ import Icon from '../components/Icon.astro';
 <script>
   import { api, sesion } from '../lib/api';
   import { icon } from '../lib/icons';
-  import { $, esc, toast, confirmar, fecha, avatar, vacio, descargarCSV, hoyISO } from '../lib/ui';
+  import { $, esc, toast, confirmar, fecha, avatar, vacio, descargarCSV, hoyISO, sinTildes, ocupado } from '../lib/ui';
+  import { t, t as tr } from '../lib/i18n';
 
   const yo = sesion.usuario()!.id;
   let usuarios: any[] = [];
 
   async function cargar() {
-    usuarios = await api<any[]>('/usuarios');
+    ocupado('#tabla-usuarios', true);
+    usuarios = await api<any[]>('/usuarios').finally(() => ocupado('#tabla-usuarios', false));
     const card = (t: string, v: number, ic: string, c: string) => `<div class="card flex items-center gap-4 p-4"><span class="flex h-12 w-12 items-center justify-center rounded-2xl ${c}">${icon(ic, 'w-6 h-6')}</span><div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">${t}</p><p class="text-3xl font-extrabold">${v}</p></div></div>`;
     $('#stats').innerHTML = card('Total', usuarios.length, 'users', 'bg-blue-100 text-blue-600 dark:bg-blue-500/15')
       + card('Administradores', usuarios.filter((u) => u.rol === 'admin').length, 'shield', 'bg-brand-100 text-brand-600 dark:bg-brand-500/15')
@@ -48,18 +54,22 @@ import Icon from '../components/Icon.astro';
   }
 
   function pintar() {
-    const q = $<HTMLInputElement>('#q').value.trim().toLowerCase(), rol = $<HTMLSelectElement>('#rol').value;
-    const l = usuarios.filter((u) => (!rol || u.rol === rol) && (!q || `${u.nombres} ${u.apellidos} ${u.dni} ${u.email}`.toLowerCase().includes(q)));
+    const q = sinTildes($<HTMLInputElement>('#q').value.trim()), rol = $<HTMLSelectElement>('#rol').value, est = $<HTMLSelectElement>('#estado-cuenta').value;
+    const l = usuarios.filter((u) => (!rol || u.rol === rol) && (!est || String(Number(!!u.activo)) === est) && (!q || sinTildes(`${u.nombres} ${u.apellidos} ${u.dni} ${u.email}`).includes(q)));
     $('#tbody').innerHTML = l.length ? l.map((u) => {
       const soyYo = u.id === yo;
       return `<tr class="${u.activo ? '' : 'opacity-60'}">
-        <td><div class="flex items-center gap-3">${avatar(u.nombres + ' ' + u.apellidos)}<div><p class="font-bold whitespace-nowrap">${esc(u.nombres)} ${esc(u.apellidos)}${soyYo ? ' <span class="text-xs font-normal text-brand-600">(tú)</span>' : ''}</p><p class="text-xs text-slate-500">${esc(u.email)}</p></div></div></td>
-        <td>${esc(u.dni)}</td><td class="whitespace-nowrap">+51 ${esc(u.telefono)}</td><td class="text-center">${u.eventos}</td><td class="whitespace-nowrap">${fecha(u.creado_en.slice(0, 10))}</td>
-        <td><select class="input !w-36 !py-1.5" data-rol="${u.id}" ${soyYo ? 'disabled' : ''} aria-label="Rol"><option value="usuario" ${u.rol === 'usuario' ? 'selected' : ''}>Usuario</option><option value="admin" ${u.rol === 'admin' ? 'selected' : ''}>Administrador</option></select></td>
-        <td><label class="inline-flex items-center ${soyYo ? 'pointer-events-none opacity-50' : ''}"><input type="checkbox" class="peer sr-only" data-activo="${u.id}" ${u.activo ? 'checked' : ''} ${soyYo ? 'disabled' : ''} aria-label="Cuenta activa" /><span class="switch"></span></label></td>
-        <td class="text-right">${soyYo ? '' : `<button class="btn-ghost !p-2 !text-rose-600" data-borrar="${u.id}" aria-label="Eliminar usuario">${icon('trash', 'w-4 h-4')}</button>`}</td>
+        <td class="td-principal"><div class="flex items-center gap-3">${avatar(u.nombres + ' ' + u.apellidos)}<div class="min-w-0"><p class="font-bold">${esc(u.nombres)} ${esc(u.apellidos)}${soyYo ? ' <span class="text-xs font-normal text-brand-600">(tú)</span>' : ''}</p><p class="truncate text-xs text-slate-500">${esc(u.email)}</p></div></div></td>
+        <td data-etiqueta="${t('DNI y celular')}" class="whitespace-nowrap">${esc(u.dni)}<span class="block text-xs text-slate-500">+51 ${esc(u.telefono)}</span></td>
+        <td data-etiqueta="${t('Eventos')}" class="text-center">${u.eventos}</td>
+        <td data-etiqueta="${t('Registro')}" class="hidden whitespace-nowrap 2xl:table-cell">${fecha(u.creado_en.slice(0, 10))}</td>
+        <td data-etiqueta="${t('Rol')}"><select class="input !w-36 !py-1.5" data-rol="${u.id}" ${soyYo ? 'disabled' : ''} aria-label="${t('Rol de')} ${esc(u.nombres)}"><option value="usuario" ${u.rol === 'usuario' ? 'selected' : ''}>Usuario</option><option value="admin" ${u.rol === 'admin' ? 'selected' : ''}>Administrador</option></select></td>
+        <td data-etiqueta="${t('Cuenta')}"><label class="inline-flex cursor-pointer items-center gap-2 ${soyYo ? 'pointer-events-none opacity-50' : ''}"><input type="checkbox" class="peer sr-only" data-activo="${u.id}" ${u.activo ? 'checked' : ''} ${soyYo ? 'disabled' : ''} aria-label="${t('Cuenta activa de')} ${esc(u.nombres)}" /><span class="switch"></span><span class="text-xs font-semibold ${u.activo ? 'text-emerald-700 dark:text-emerald-400' : 'text-slate-500'}">${t(u.activo ? 'Activa' : 'Desactivada')}</span></label></td>
+        <td data-etiqueta="${t('Eliminar')}" class="pl-6 text-right">${soyYo ? '' : `<button class="btn-outline btn-sm !border-rose-300 !text-rose-700 hover:!bg-rose-50 dark:!border-rose-500/40 dark:!text-rose-300" data-borrar="${u.id}" aria-label="${t('Eliminar a')} ${esc(u.nombres)} ${esc(u.apellidos)}">${icon('trash', 'w-4 h-4')}<span class="sr-only lg:not-sr-only">${t('Eliminar')}</span></button>`}</td>
       </tr>`;
-    }).join('') : `<tr><td colspan="8">${vacio('No se encontraron usuarios', 'users')}</td></tr>`;
+    }).join('') : `<tr><td colspan="7">${vacio('No se encontraron usuarios', 'users')}
+        <p class="-mt-6 mb-6 text-center text-sm text-slate-500">${t('Prueba con otro nombre, DNI o correo, o quita los filtros.')}</p>
+        <div class="mb-6 flex justify-center"><button type="button" class="btn-outline btn-sm" data-limpiar>${icon('refresh', 'w-4 h-4')}${t('Limpiar búsqueda y filtros')}</button></div></td></tr>`;
   }
 
   $('#tbody').addEventListener('change', async (e) => {
@@ -72,6 +82,12 @@ import Icon from '../components/Icon.astro';
         toast('Rol actualizado');
       }
       if (t.dataset.activo) {
+        // [Evaluación heurística H5] Antes la cuenta se desactivaba al instante con un solo clic
+        const u = usuarios.find((x) => String(x.id) === t.dataset.activo);
+        const ok = await confirmar(t.checked
+          ? { titulo: tr('Activar cuenta'), mensaje: `${tr('¿Activar la cuenta de')} ${u.nombres} ${u.apellidos}? ${tr('Podrá volver a iniciar sesión.')}`, boton: tr('Sí, activar') }
+          : { titulo: tr('Desactivar cuenta'), mensaje: `${tr('¿Desactivar la cuenta de')} ${u.nombres} ${u.apellidos}? ${tr('No podrá iniciar sesión hasta que la vuelvas a activar. Sus datos se conservan.')}`, boton: tr('Sí, desactivar'), peligro: true });
+        if (!ok) { t.checked = !t.checked; return; }
         await api(`/usuarios/${t.dataset.activo}`, { method: 'PATCH', body: { activo: t.checked } });
         toast(t.checked ? 'Cuenta activada' : 'Cuenta desactivada: ya no podrá iniciar sesión');
       }
@@ -79,6 +95,7 @@ import Icon from '../components/Icon.astro';
     } catch (err) { toast((err as Error).message, 'error'); cargar(); }
   });
   $('#tbody').addEventListener('click', async (e) => {
+    if ((e.target as HTMLElement).closest('[data-limpiar]')) { $<HTMLInputElement>('#q').value = ''; $<HTMLSelectElement>('#rol').value = ''; $<HTMLSelectElement>('#estado-cuenta').value = ''; pintar(); return; }
     const b = (e.target as HTMLElement).closest<HTMLElement>('[data-borrar]');
     if (!b) return;
     const u = usuarios.find((x) => String(x.id) === b.dataset.borrar);
@@ -87,6 +104,7 @@ import Icon from '../components/Icon.astro';
   });
   $('#q').addEventListener('input', pintar);
   $('#rol').addEventListener('change', pintar);
+  $('#estado-cuenta').addEventListener('change', pintar);
   $('#csv').addEventListener('click', () => {
     descargarCSV(`usuarios_${hoyISO()}.csv`, [['Nombres', 'Apellidos', 'DNI', 'Correo', 'Celular', 'Rol', 'Activo', 'Eventos', 'Registro'],
       ...usuarios.map((u) => [u.nombres, u.apellidos, u.dni, u.email, u.telefono, u.rol, u.activo ? 'Sí' : 'No', u.eventos, u.creado_en])]);

@@ -55,6 +55,21 @@ export const R = {
   },
   fechaNoPasada: (msg = 'Esa fecha ya pasó: elige hoy o una fecha futura'): Regla => (v) => (!v || v >= hoyISO() ? null : msg),
   marcado: (msg: string): Regla => (v) => (v === 'true' ? null : msg),
+  /**
+   * [Evaluación heurística H2/H5] Evita publicar textos de prueba como «qqqqqqqq» o «asdasd»:
+   * pide palabras reales (varias letras distintas y sin una misma letra repetida muchas veces).
+   */
+  textoReal: (msg = 'Escribe un texto que la comunidad pueda entender (no letras repetidas)'): Regla => (v) => {
+    const x = limpio(v).toLowerCase();
+    if (!x) return null;
+    const letras = x.replace(/[^a-záéíóúñü]/g, '');
+    if (/([a-záéíóúñü])\1{3,}/.test(x) || new Set(letras).size < 3 || /^(.{1,3})\1{2,}$/.test(x.replace(/\s/g, ''))) return msg;
+    return null;
+  },
+  distintoDe: (otro: string, msg: string): Regla => (v, f) => {
+    const a = limpio(v).toLowerCase(), b = limpio((f.elements.namedItem(otro) as HTMLInputElement)?.value ?? '').toLowerCase();
+    return a && b && a === b ? msg : null;
+  },
 };
 
 /** Filtros de escritura: bloquean caracteres no permitidos mientras el usuario escribe */

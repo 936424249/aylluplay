@@ -43,10 +43,17 @@ r.put('/:id', requireAdmin, async (req, res) => {
   res.json({ mensaje: 'Reclamo actualizado' });
 });
 
-r.delete('/:id', requireAdmin, async (req, res) => {
-  const ok = await query('DELETE FROM reclamos WHERE id = ?', [req.params.id]);
-  if (!ok.affectedRows) return res.status(404).json({ mensaje: 'Reclamo no encontrado' });
-  res.json({ mensaje: 'Reclamo eliminado' });
+// [Evaluación heurística H3] El usuario puede retirar su propio caso mientras siga «pendiente»
+// (por ejemplo, si lo envió por error). El administrador puede eliminar cualquiera.
+r.delete('/:id', async (req, res) => {
+  if (req.user.rol === 'admin') {
+    const ok = await query('DELETE FROM reclamos WHERE id = ?', [req.params.id]);
+    if (!ok.affectedRows) return res.status(404).json({ mensaje: 'Reclamo no encontrado' });
+    return res.json({ mensaje: 'Reclamo eliminado' });
+  }
+  const ok = await query("DELETE FROM reclamos WHERE id = ? AND usuario_id = ? AND estado = 'pendiente'", [req.params.id, req.user.id]);
+  if (!ok.affectedRows) return res.status(409).json({ mensaje: 'Solo puedes retirar tus casos que aún están pendientes' });
+  res.json({ mensaje: 'Caso retirado' });
 });
 
 export default r;

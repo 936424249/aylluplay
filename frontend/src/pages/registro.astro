@@ -84,6 +84,7 @@ import Icon from '../components/Icon.astro';
 
 <script>
   import { api, sesion, ApiError, type Usuario } from '../lib/api';
+  import { feedback, esperarSonido } from '../lib/feedback';
   import { Validador, R, activarVerPassword, medidorPassword } from '../lib/validacion';
   import { $, conCarga, abrirModal, toast } from '../lib/ui';
 
@@ -121,6 +122,8 @@ import Icon from '../components/Icon.astro';
       try {
         const r = await api<{ token: string; usuario: Usuario }>('/auth/register', { method: 'POST', body: { ...datos, terminos: $<HTMLInputElement>('#terminos').checked } });
         sesion.guardar(r.token, r.usuario);
+        feedback.bienvenida();
+        await esperarSonido();
         location.href = '/?bienvenida=1';
       } catch (err) {
         if (err instanceof ApiError && Object.keys(err.errores).length) v.errores(err.errores);

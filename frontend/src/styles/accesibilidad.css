@@ -90,10 +90,28 @@ html.alto-contraste .tabla th { background: #000 !important; }
 html.alto-contraste .tabla th, html.alto-contraste .tabla th * { color: #fff !important; }
 html.alto-contraste .tabla td { border-top: 2px solid #000 !important; }
 
-/* 9. Avisos (toasts): negro sólido, texto blanco, borde amarillo */
+/* 9. Avisos (toasts): negro sólido, texto blanco, borde amarillo.
+   [Evaluación heurística H1] El botón "Cerrar" del aviso quedaba como rectángulo blanco vacío:
+   ahora es blanco con texto negro y borde amarillo. */
 html.alto-contraste #toasts > div { background: #000 !important; border: 3px solid #ffd400; }
 html.alto-contraste #toasts > div * { color: #fff !important; }
+html.alto-contraste #toasts > div button { background: #fff !important; border: 2px solid #ffd400 !important; }
+html.alto-contraste #toasts > div > span:first-child { background: transparent !important; border: 2px solid #fff; }
+html.alto-contraste #toasts > div button, html.alto-contraste #toasts > div button * { color: #000 !important; }
+
+/* Botón de alto contraste cuando está activo: fondo negro y texto blanco (antes el texto quedaba negro sobre negro) */
+html.alto-contraste .ac-activo { background-color: #000 !important; }
+html.alto-contraste .ac-activo, html.alto-contraste .ac-activo * { color: #fff !important; }
+
+/* La letra más grande no debe empujar la barra superior fuera de la pantalla */
+html.alto-contraste header .btn-ghost, html.alto-contraste header .btn-outline { min-height: 44px; }
 
 /* 10. Interruptores y barras con borde */
 html.alto-contraste .switch { border: 2px solid #000; }
 html.alto-contraste input:checked + .switch { background: #000 !important; }
+
+/* [Evaluación heurística] Con alto contraste la letra crece 12,5 %: en pantallas medianas se ocultan
+   los textos de apoyo de la barra superior (quedan los íconos con su nombre accesible) para que nada se salga. */
+@media (max-width: 1799px) {
+  html.alto-contraste header [data-txt-ac] { display: none !important; }
+}

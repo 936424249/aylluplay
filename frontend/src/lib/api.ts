@@ -1,7 +1,9 @@
 import { API_URL } from './config';
-import { humanizar, MSJ_SIN_CONEXION } from './microcopy';
+import { humanizar, MSJ_SIN_CONEXION, MSJ_EN_COLA } from './microcopy';
 import { idioma } from './i18n';
 import { registrarTraducciones, informarTraduccion } from './contenido';
+import { feedback, esperarSonido } from './feedback';
+import { encolar, guardarRespuesta, leerRespuesta, vaciarAlmacen, deFormData } from './almacen';
 
 export type Usuario = { id: number; nombres: string; apellidos: string; dni: string; email: string; telefono: string; rol: 'admin' | 'usuario' };
 
@@ -24,7 +26,14 @@ export const sesion = {
     localStorage.removeItem('ap_pwa_catalogo_v1');
     localStorage.removeItem(K_TOKEN);
     localStorage.removeItem(K_USER);
-    if (redirigir) location.href = '/login';
+    localStorage.removeItem('ap_pendiente');
+    // PWA: borra la copia local (IndexedDB) para que no quede información de esta cuenta en el equipo
+    const fin = vaciarAlmacen();
+    if (redirigir) {
+      // Sonido de despedida (distinto al de bienvenida); se espera a que suene antes de ir al login
+      feedback.despedida();
+      Promise.all([fin, esperarSonido()]).finally(() => { location.href = '/login'; });
+    }
   },
 };
 
@@ -55,11 +64,27 @@ export function fallaSimulada(): number {
   try { return Number(sessionStorage.getItem('ap_simular_fallo') ?? 0); } catch { return 0; }
 }
 
-/** Guarda un envío que no salió por falta de red para reintentarlo al volver la conexión */
-function guardarPendiente(ruta: string, method: string, body: unknown) {
-  if (body instanceof FormData || method === 'GET') return;
-  try { localStorage.setItem('ap_pendiente', JSON.stringify({ ruta, method, body, pagina: location.pathname, fecha: Date.now() })); } catch {}
-  avisar('api-pendiente', { ruta });
+/** Guarda en la cola de IndexedDB un envío que no salió por falta de red; se sincroniza al volver la conexión */
+async function guardarPendiente(ruta: string, method: string, body: unknown): Promise<boolean> {
+  const usuario = sesion.usuario();
+  if (method === 'GET' || !usuario) return false;
+  try {
+    await encolar({ ruta, method, body: body instanceof FormData ? deFormData(body) : body, pagina: location.pathname, fecha: Date.now(), usuario: String(usuario.id) });
+    avisar('api-pendiente', { ruta });
+    return true;
+  } catch { return false; }
+}
+
+/** Clave de la copia local de una consulta: depende de la cuenta y del idioma */
+const claveCache = (ruta: string) => `${sesion.usuario()?.id ?? 'anonimo'}|${idioma()}|${ruta}`;
+
+/** Sin red: devuelve la última copia guardada de una consulta GET (o null si no hay) */
+async function desdeCache<T>(ruta: string): Promise<T | null> {
+  if (!sesion.token()) return null;
+  const r = await leerRespuesta(claveCache(ruta));
+  if (!r) return null;
+  avisar('api-cache', { ruta, fecha: r.fecha });
+  return r.datos as T;
 }
 
 export async function api<T = any>(ruta: string, opciones: { method?: string; body?: unknown; silencioso?: boolean } = {}): Promise<T> {
@@ -89,17 +114,22 @@ export async function api<T = any>(ruta: string, opciones: { method?: string; bo
       await new Promise((r) => setTimeout(r, 400));
       throw fallo(new ApiError(sim, humanizar(sim, sim === 503 ? 'No se pudo conectar a la base de datos. ¿Está encendido MySQL?' : 'Error interno del servidor')));
     }
-    if (!navigator.onLine && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(API_URL)) {
-      guardarPendiente(ruta, metodo, opciones.body);
-      const guardado = metodo !== 'GET' && !(opciones.body instanceof FormData);
-      throw fallo(new ApiError(0, guardado ? 'Estás sin conexión. Guardamos lo que enviaste en este dispositivo y te ofreceremos mandarlo cuando vuelva la red.' : MSJ_SIN_CONEXION));
-    }
+    // Sin red: las consultas se responden con la copia local y los envíos se ponen en cola
+    const sinRed = async (): Promise<T> => {
+      if (metodo === 'GET') {
+        const copia = await desdeCache<T>(ruta);
+        if (copia !== null) return copia;
+        throw fallo(new ApiError(0, MSJ_SIN_CONEXION));
+      }
+      const guardado = await guardarPendiente(ruta, metodo, opciones.body);
+      throw fallo(new ApiError(0, guardado ? MSJ_EN_COLA : MSJ_SIN_CONEXION));
+    };
+    if (!navigator.onLine && !/^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(?::\d+)?(?:\/|$)/i.test(API_URL)) return await sinRed();
     let res: Response;
     try {
       res = await fetch(`${API_URL}/api${ruta}`, { method: metodo, headers, body });
     } catch {
-      guardarPendiente(ruta, metodo, opciones.body);
-      throw fallo(new ApiError(0, MSJ_SIN_CONEXION));
+      return await sinRed();
     }
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && token) {
@@ -112,12 +142,15 @@ export async function api<T = any>(ruta: string, opciones: { method?: string; bo
       throw err;
     }
     if (metodo !== 'GET') avisar('api-ok', { ruta, metodo });
+    let resultado: T = data as T;
     if (data?.__aylluLocalized === 1) {
       registrarTraducciones(data.language, data.translations);
       informarTraduccion(data.status);
-      return data.data as T;
+      resultado = data.data as T;
     }
-    return data as T;
+    // Copia local para consultar sin conexión (solo con sesión iniciada)
+    if (metodo === 'GET' && sesion.token()) guardarRespuesta({ clave: claveCache(ruta), usuario: String(sesion.usuario()?.id ?? ''), datos: resultado, fecha: Date.now() });
+    return resultado;
   } finally {
     avisar('api-fin', { id });
   }

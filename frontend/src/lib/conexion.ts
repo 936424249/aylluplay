@@ -3,10 +3,12 @@
 //  1. Banda visible arriba cuando se pierde la conexión.
 //  2. Borradores: todo formulario guarda lo escrito en este dispositivo;
 //     si la persona vuelve a la página, se le ofrece recuperarlo.
-//  3. Envío pendiente: si un "Guardar" no salió por falta de red, al volver
-//     la conexión se ofrece reintentarlo con un clic.
+//  3. Envíos pendientes (PWA): si un "Guardar" no salió por falta de red, queda
+//     en una cola de IndexedDB y se sincroniza solo al volver la conexión.
+//  4. Consultas sin red: se muestran los datos guardados y se indica de cuándo son.
 // =====================================================================
-import { api } from './api';
+import { api, sesion, ApiError } from './api';
+import { pendientes, quitarPendiente, encolar, aCuerpo, type Pendiente } from './almacen';
 import { t } from './i18n';
 import { icon } from './icons';
 import { toast, limpiarAlertas } from './ui';
@@ -31,8 +33,42 @@ function banda(): HTMLElement {
 }
 function quitarBanda() { document.getElementById('banda-conexion')?.remove(); }
 
-function pendiente(): { ruta: string; method: string; body: unknown; pagina: string; fecha: number } | null {
-  try { return JSON.parse(localStorage.getItem('ap_pendiente') ?? 'null'); } catch { return null; }
+const usuarioActual = () => String(sesion.usuario()?.id ?? '');
+const misPendientes = () => (usuarioActual() ? pendientes(usuarioActual()) : Promise.resolve([] as Pendiente[]));
+
+/** Pasa a la cola de IndexedDB un envío que versiones anteriores guardaban en localStorage */
+async function migrarPendienteAntiguo() {
+  try {
+    const viejo = JSON.parse(localStorage.getItem('ap_pendiente') ?? 'null');
+    if (viejo && usuarioActual()) await encolar({ ...viejo, usuario: usuarioActual() });
+  } catch {}
+  localStorage.removeItem('ap_pendiente');
+}
+
+/** Envía en orden los registros en cola. Devuelve cuántos salieron, cuántos rechazó el servidor y cuántos siguen esperando */
+let sincronizando = false;
+async function sincronizar() {
+  const resumen = { enviados: 0, rechazados: [] as string[], quedan: 0 };
+  if (sincronizando) return resumen;
+  sincronizando = true;
+  try {
+    const cola = await misPendientes();
+    for (let i = 0; i < cola.length; i++) {
+      const p = cola[i];
+      try {
+        await api(p.ruta, { method: p.method, body: aCuerpo(p.body), silencioso: true });
+        await quitarPendiente(p.id!);
+        borrarBorradores(p.pagina);
+        resumen.enviados++;
+      } catch (err) {
+        if (err instanceof ApiError && err.status >= 400 && err.status < 500) {
+          await quitarPendiente(p.id!);                     // el servidor lo rechazó: no se reintenta
+          resumen.rechazados.push(err.message);
+        } else { resumen.quedan = cola.length - i; break; }   // la red volvió a caer: se intenta después
+      }
+    }
+  } finally { sincronizando = false; }
+  return resumen;
 }
 
 function pintarSinRed() {
@@ -46,40 +82,42 @@ function pintarSinRed() {
   });
 }
 
-function alVolver() {
+async function alVolver() {
   limpiarAlertas(); // los avisos de "sin conexión" ya no aplican
-  const p = pendiente();
   const b = banda();
   b.className = b.className.replace(/bg-\S+/g, '') + ' bg-emerald-600';
-  if (p) {
-    b.innerHTML = `${icon('wifi', 'w-5 h-5 shrink-0')}
-      <span class="flex-1">${t('Conexión restablecida.')} <span class="font-normal text-white/90">${t('Tienes un envío que quedó pendiente. ¿Lo enviamos ahora?')}</span></span>
-      <button type="button" class="rounded-lg bg-white px-3 py-1.5 text-emerald-700 hover:bg-emerald-50" data-cx="enviar">${t('Enviar ahora')}</button>
-      <button type="button" class="rounded-lg bg-white/15 px-3 py-1.5 hover:bg-white/25" data-cx="descartar">${t('Descartar')}</button>`;
-    b.querySelector('[data-cx="enviar"]')!.addEventListener('click', async (e) => {
-      const btn = e.currentTarget as HTMLButtonElement;
-      btn.disabled = true; btn.textContent = t('Enviando…');
-      try {
-        await api(p.ruta, { method: p.method, body: p.body });
-        localStorage.removeItem('ap_pendiente');
-        borrarBorradores(p.pagina);
-        toast(t('Listo: enviamos lo que había quedado pendiente.'));
-        quitarBanda();
-        setTimeout(() => location.reload(), 1200);
-      } catch (err) {
-        btn.disabled = false; btn.textContent = t('Enviar ahora');
-        toast((err as Error).message, 'error');
-      }
-    });
-    b.querySelector('[data-cx="descartar"]')!.addEventListener('click', () => { localStorage.removeItem('ap_pendiente'); feedback.cancelacion(); quitarBanda(); });
+  const cola = await misPendientes();
+  if (cola.length) {
+    b.innerHTML = `${icon('wifi', 'w-5 h-5 shrink-0')}<span class="flex-1">${t('Conexión restablecida.')} <span class="font-normal text-white/90">${t(`Sincronizando ${cola.length} envío(s) pendiente(s)…`)}</span></span>`;
+    const r = await sincronizar();
+    if (r.rechazados.length) b.className = b.className.replace(/bg-\S+/g, '') + ' bg-amber-700';
+    b.innerHTML = `${icon(r.rechazados.length ? 'alert' : 'checkCircle', 'w-5 h-5 shrink-0')}
+      <span class="flex-1">${r.enviados ? t(`Listo: se enviaron ${r.enviados} registro(s) que habían quedado pendientes.`) : ''}
+        ${r.rechazados.length ? `<span class="font-normal">${t('No se pudo guardar:')} ${r.rechazados.map((m) => m).join(' · ')}</span>` : ''}
+        ${r.quedan ? `<span class="font-normal">${t(`Quedan ${r.quedan} por enviar; se reintentará al haber red.`)}</span>` : ''}</span>
+      <button type="button" class="rounded-lg bg-white px-3 py-1.5 text-emerald-800 hover:bg-emerald-50" data-cx="recargar">${t('Ver datos actualizados')}</button>`;
+    b.querySelector('[data-cx="recargar"]')!.addEventListener('click', () => location.reload());
+    if (r.enviados) toast(t(`Se sincronizaron ${r.enviados} registro(s) pendiente(s).`));
   } else {
     b.innerHTML = `${icon('wifi', 'w-5 h-5 shrink-0')}
       <span class="flex-1">${t('Conexión restablecida.')} <span class="font-normal text-white/90">${t('Actualiza para ver los datos más recientes; lo que escribiste se mantiene.')}</span></span>
       <button type="button" class="rounded-lg bg-white px-3 py-1.5 text-emerald-700 hover:bg-emerald-50" data-cx="recargar">${t('Actualizar')}</button>`;
     b.querySelector('[data-cx="recargar"]')!.addEventListener('click', () => location.reload());
-    setTimeout(() => { if (navigator.onLine && !pendiente()) quitarBanda(); }, 8000);
+    setTimeout(() => { if (navigator.onLine) quitarBanda(); }, 8000);
   }
   feedback.exito();
+}
+
+/** Aviso cuando la pantalla muestra la copia local porque no hay red */
+let avisoCache = false;
+function pintarDesdeCache(fecha: number) {
+  if (avisoCache) return;
+  avisoCache = true;
+  const b = banda();
+  b.className = b.className.replace(/bg-\S+/g, '') + ' bg-slate-800';
+  const cuando = new Date(fecha).toLocaleString(document.documentElement.lang || 'es-PE', { dateStyle: 'short', timeStyle: 'short' });
+  b.innerHTML = `${icon('wifiOff', 'w-5 h-5 shrink-0')}
+    <span class="flex-1">${t('Sin conexión: estás viendo los datos guardados en este dispositivo')} (${cuando}). <span class="font-normal text-white/85">${t('Lo que registres se enviará solo cuando vuelva la red.')}</span></span>`;
 }
 
 // ---------------------------------------------------------------- borradores
@@ -166,7 +204,10 @@ export function iniciarConexion() {
   window.addEventListener('online', alVolver);
   window.addEventListener('api-ok', () => borrarBorradores());
   window.addEventListener('api-pendiente', () => { if (!navigator.onLine) pintarSinRed(); });
-  if (!navigator.onLine) pintarSinRed();
-  else if (pendiente()) alVolver();
+  window.addEventListener('api-cache', (e) => pintarDesdeCache((e as CustomEvent).detail.fecha));
+  migrarPendienteAntiguo().then(async () => {
+    if (!navigator.onLine) pintarSinRed();
+    else if ((await misPendientes()).length) alVolver();
+  });
   activarBorradores();
 }

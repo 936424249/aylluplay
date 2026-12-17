@@ -78,7 +78,8 @@ const { titulo, activo, soloAdmin = false } = Astro.props;
       const u = sesion.usuario();
       if (u) {
         $('#u-nombre').textContent = `${u.nombres.split(' ')[0]} ${u.apellidos.split(' ')[0]}`;
-        $('#u-rol').textContent = t(u.rol === 'admin' ? 'Administrador' : 'Organizador');
+        // [Evaluación heurística H4] Antes la cuenta de usuario se mostraba como «Organizador»: ahora coincide con su rol real.
+        $('#u-rol').textContent = t(u.rol === 'admin' ? 'Administrador' : 'Usuario');
         $('#u-email').textContent = u.email;
         $('#u-avatar').textContent = iniciales(`${u.nombres} ${u.apellidos}`);
       }

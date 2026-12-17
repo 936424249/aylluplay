@@ -17,7 +17,8 @@ const tipos = [
     </div>
   </div>
 
-  <div id="stats" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4"></div>
+  <!-- [Evaluación heurística H6/H7] Las tarjetas de conteo ahora también filtran la bandeja (y muestran cuál está activa) -->
+  <div id="stats" class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" role="group" aria-label="Filtrar por estado"></div>
 
   <div class="grid gap-6 xl:grid-cols-[420px_1fr]">
     <section class="card self-start p-6">
@@ -28,7 +29,7 @@ const tipos = [
           <div class="grid gap-2">
             {tipos.map((t, i) => (
               <label class="flex cursor-pointer items-center gap-3 rounded-xl border-2 border-slate-200 p-3 transition has-[:checked]:border-brand-500 has-[:checked]:bg-brand-50 dark:border-white/10 dark:has-[:checked]:bg-brand-500/10">
-                <input type="radio" name="tipo" value={t.k} class="sr-only" checked={i === 0} />
+                <input type="radio" name="tipo" value={t.k} class="peer sr-only" checked={i === 0} />
                 <span class={t.c}><Icon name={t.ic} class="w-6 h-6" /></span>
                 <span><b class="block text-sm text-navy-900 dark:text-white">{t.t}</b><span class="text-xs text-slate-500">{t.d}</span></span>
               </label>
@@ -59,16 +60,21 @@ const tipos = [
     </section>
 
     <section>
-      <div class="card mb-4 grid gap-3 p-4 md:grid-cols-[2fr_1fr_1fr]">
-        <div class="relative">
+      <!-- [Evaluación heurística H8] Los filtros recortaban «Todos los estados» y «Todos los tipos»: ahora pasan a otra fila cuando falta espacio.
+           [H7] Se agrega filtro y orden por prioridad para atender primero lo urgente. -->
+      <div class="card mb-4 grid gap-3 p-4 sm:grid-cols-2 2xl:grid-cols-[2fr_1fr_1fr_1fr_1fr]">
+        <div class="relative sm:col-span-2 2xl:col-span-1">
           <span class="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-slate-400"><Icon name="search" class="w-4 h-4" /></span>
-          <input id="f-q" type="search" class="input pl-10" placeholder="Buscar por asunto o descripción..." />
+          <input id="f-q" type="search" class="input pl-10" placeholder="Buscar por asunto o descripción..." aria-label="Buscar casos" />
         </div>
         <select id="f-estado" class="input" aria-label="Estado"><option value="">Todos los estados</option>{Object.entries(ESTADOS_RECLAMO).map(([k, e]) => <option value={k}>{e.label}</option>)}</select>
         <select id="f-tipo" class="input" aria-label="Tipo"><option value="">Todos los tipos</option>{tipos.map((t) => <option value={t.k}>{t.t}</option>)}</select>
+        <select id="f-prio" class="input" aria-label="Prioridad"><option value="">Todas las prioridades</option><option value="alta">Prioridad alta</option><option value="media">Prioridad media</option><option value="baja">Prioridad baja</option></select>
+        <select id="f-orden" class="input" aria-label="Ordenar"><option value="">Más recientes primero</option><option value="prioridad">Más urgentes primero</option><option value="antiguos">Más antiguos primero</option></select>
       </div>
-      <h2 class="mb-3 text-lg font-bold"><span class="solo-usuario">Mis casos</span><span class="solo-admin">Todos los casos</span> (<span id="n-casos">0</span>)</h2>
-      <ul id="lista" class="space-y-4"></ul>
+      <!-- [Evaluación heurística H1] Antes decía «Mis casos (0)» mientras todavía cargaba -->
+      <h2 class="mb-3 text-lg font-bold" aria-live="polite"><span class="solo-usuario">Mis casos</span><span class="solo-admin">Todos los casos</span> <span id="n-casos-caja">(<span id="n-casos">…</span>)</span></h2>
+      <ul id="lista" class="space-y-4">{Array.from({ length: 4 }).map(() => <li class="card p-5" aria-hidden="true"><div class="flex gap-4"><div class="skeleton h-10 w-10 shrink-0 !rounded-full"></div><div class="flex-1 space-y-2"><div class="skeleton h-4 w-1/2"></div><div class="skeleton h-3 w-5/6"></div><div class="skeleton h-3 w-2/3"></div></div></div></li>)}</ul>
     </section>
   </div>
 
@@ -90,7 +96,8 @@ const tipos = [
   import { api, sesion, ApiError } from '../lib/api';
   import { icon } from '../lib/icons';
   import { ESTADOS_RECLAMO } from '../lib/config';
-  import { $, esc, toast, confirmar, conCarga, qs, fechaHora, badge, vacio, abrirModal, cerrarModal, avatar } from '../lib/ui';
+  import { $, esc, toast, confirmar, conCarga, qs, fechaHora, badge, vacio, abrirModal, cerrarModal, avatar, sinTildes, ocupado } from '../lib/ui';
+  import { t as tr } from '../lib/i18n';
   import { mostrarLogro } from '../lib/logro';
   import { animar } from '../lib/movimiento';
   import { Validador, R } from '../lib/validacion';
@@ -107,24 +114,45 @@ const tipos = [
   const PRIO: Record<string, string> = { baja: 'text-slate-500', media: 'text-amber-600', alta: 'text-rose-600' };
 
   async function cargar() {
-    casos = await api<any[]>('/reclamos');
-    const n = (e: string) => casos.filter((c) => c.estado === e).length;
-    const card = (t: string, v: number, ic: string, c: string) => `<div class="card flex items-center gap-4 p-4"><span class="flex h-12 w-12 items-center justify-center rounded-2xl ${c}">${icon(ic, 'w-6 h-6')}</span><div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">${t}</p><p class="text-3xl font-extrabold">${v}</p></div></div>`;
-    $('#stats').innerHTML = card('Pendientes', n('pendiente'), 'clock', 'bg-amber-100 text-amber-600 dark:bg-amber-500/15')
-      + card('En revisión', n('en_revision'), 'eye', 'bg-blue-100 text-blue-600 dark:bg-blue-500/15')
-      + card('Resueltos', n('resuelto'), 'checkCircle', 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15')
-      + card('Rechazados', n('rechazado'), 'x', 'bg-rose-100 text-rose-600 dark:bg-rose-500/15');
+    ocupado('#lista', true);
+    casos = await api<any[]>('/reclamos').finally(() => ocupado('#lista', false));
+    pintarStats();
     pintar();
   }
+  function pintarStats() {
+    const n = (e: string) => casos.filter((c) => c.estado === e).length;
+    const sel = $<HTMLSelectElement>('#f-estado').value;
+    const card = (est: string, t: string, v: number, ic: string, c: string) => `<button type="button" data-filtro-estado="${est}" aria-pressed="${sel === est}" class="card flex items-center gap-4 p-4 text-left transition hover:shadow-md ${sel === est ? 'ring-3 ring-brand-500' : ''}"><span class="flex h-12 w-12 items-center justify-center rounded-2xl ${c}">${icon(ic, 'w-6 h-6')}</span><span><span class="block text-sm font-semibold text-slate-600 dark:text-slate-300">${tr(t)}</span><span class="block text-3xl font-extrabold">${v}</span></span></button>`;
+    $('#stats').innerHTML = card('pendiente', 'Pendientes', n('pendiente'), 'clock', 'bg-amber-100 text-amber-600 dark:bg-amber-500/15')
+      + card('en_revision', 'En revisión', n('en_revision'), 'eye', 'bg-blue-100 text-blue-600 dark:bg-blue-500/15')
+      + card('resuelto', 'Resueltos', n('resuelto'), 'checkCircle', 'bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15')
+      + card('rechazado', 'Rechazados', n('rechazado'), 'x', 'bg-rose-100 text-rose-600 dark:bg-rose-500/15');
+  }
+  $('#stats').addEventListener('click', (e) => {
+    const b = (e.target as HTMLElement).closest<HTMLElement>('[data-filtro-estado]');
+    if (!b) return;
+    const f = $<HTMLSelectElement>('#f-estado');
+    f.value = f.value === b.dataset.filtroEstado ? '' : b.dataset.filtroEstado!;
+    pintarStats(); pintar();
+  });
+  /** «Hace 2 días»: antigüedad visible para priorizar sin abrir cada caso */
+  function hace(s: string) {
+    const d = Math.floor((Date.now() - new Date(s.replace(' ', 'T')).getTime()) / 86400000);
+    return d <= 0 ? tr('Hoy') : d === 1 ? tr('Hace 1 día') : tr(`Hace ${d} días`);
+  }
+  const PESO: Record<string, number> = { alta: 0, media: 1, baja: 2 };
 
   function pintar() {
-    const q = $<HTMLInputElement>('#f-q').value.trim().toLowerCase(), est = $<HTMLSelectElement>('#f-estado').value, tp = $<HTMLSelectElement>('#f-tipo').value;
-    const l = casos.filter((c) => (!est || c.estado === est) && (!tp || c.tipo === tp) && (!q || `${c.asunto} ${c.descripcion}`.toLowerCase().includes(q)));
+    const q = sinTildes($<HTMLInputElement>('#f-q').value.trim()), est = $<HTMLSelectElement>('#f-estado').value, tp = $<HTMLSelectElement>('#f-tipo').value;
+    const pr = $<HTMLSelectElement>('#f-prio').value, orden = $<HTMLSelectElement>('#f-orden').value;
+    const l = casos.filter((c) => (!est || c.estado === est) && (!tp || c.tipo === tp) && (!pr || c.prioridad === pr) && (!q || sinTildes(`${c.asunto} ${c.descripcion}`).includes(q)))
+      .sort((a, b) => orden === 'prioridad' ? (PESO[a.prioridad] - PESO[b.prioridad]) || b.creado_en.localeCompare(a.creado_en)
+        : orden === 'antiguos' ? a.creado_en.localeCompare(b.creado_en) : b.creado_en.localeCompare(a.creado_en));
     $('#n-casos').textContent = String(l.length);
     $('#lista').innerHTML = l.length ? l.map((c) => `<li class="card p-5">
       <div class="flex flex-wrap items-center gap-2">${badge(TIPO[c.tipo][0], TIPO[c.tipo][1], TIPO[c.tipo][2])}${badge(ESTADOS_RECLAMO[c.estado].label, ESTADOS_RECLAMO[c.estado].cls)}
         <span class="flex items-center gap-1 text-xs font-semibold ${PRIO[c.prioridad]}">${icon('flag', 'w-3.5 h-3.5')}Prioridad ${c.prioridad}</span>
-        <span class="ml-auto text-xs text-slate-500">#${c.id} · ${esc(fechaHora(c.creado_en))}</span></div>
+        <span class="ml-auto text-xs text-slate-500">#${c.id} · ${esc(fechaHora(c.creado_en))} · <b>${hace(c.creado_en)}</b></span></div>
       <h3 class="mt-3 text-lg font-bold text-navy-900 dark:text-white">${esc(contenido(c.asunto))}</h3>
       <p class="mt-1 text-sm whitespace-pre-line text-slate-600 dark:text-slate-300">${esc(contenido(c.descripcion))}</p>
       <div class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-slate-500">
@@ -133,6 +161,7 @@ const tipos = [
       </div>
       ${c.respuesta ? `<div class="mt-4 rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-3 text-sm dark:bg-emerald-500/10"><p class="mb-1 flex items-center gap-1.5 font-bold text-emerald-700 dark:text-emerald-300">${icon('shield', 'w-4 h-4')}Respuesta del administrador${c.respondido_en ? ` · <span class="font-normal">${esc(fechaHora(c.respondido_en))}</span>` : ''}</p><p class="whitespace-pre-line text-slate-700 dark:text-slate-200">${esc(contenido(c.respuesta))}</p></div>`
         : `<p class="mt-4 flex items-center gap-1.5 text-xs text-slate-500">${icon('clock', 'w-3.5 h-3.5')}Esperando respuesta del administrador</p>`}
+      ${!admin && c.estado === 'pendiente' ? `<div class="mt-3 flex justify-end"><button class="btn-outline btn-sm" data-retirar="${c.id}">${icon('x', 'w-4 h-4')}${tr('Retirar caso')}</button></div>` : ''}
       ${admin ? `<div class="mt-4 flex justify-end gap-2"><button class="btn-outline btn-sm !text-rose-600" data-borrar="${c.id}">${icon('trash', 'w-4 h-4')}Eliminar</button><button class="btn-primary btn-sm" data-responder="${c.id}">${icon('message', 'w-4 h-4')}${c.respuesta ? 'Editar respuesta' : 'Responder'}</button></div>` : ''}
     </li>`).join('') : `<li class="card">${vacio(casos.length ? 'Ningún caso coincide con los filtros' : 'Aún no hay casos registrados', 'message')}</li>`;
   }
@@ -195,6 +224,10 @@ const tipos = [
       (fr.respuesta as HTMLTextAreaElement).value = actual.respuesta ?? '';
       abrirModal('modal-responder');
     }
+    const rt = t.closest<HTMLElement>('[data-retirar]');
+    if (rt && (await confirmar({ titulo: tr('Retirar caso'), mensaje: tr('¿Retirar este caso? Solo puedes hacerlo mientras está pendiente; el administrador ya no lo verá.'), boton: tr('Sí, retirar'), peligro: true }))) {
+      try { await api(`/reclamos/${rt.dataset.retirar}`, { method: 'DELETE' }); toast(tr('Caso retirado')); cargar(); } catch (err) { toast((err as Error).message, 'error'); }
+    }
     const b = t.closest<HTMLElement>('[data-borrar]');
     if (b && (await confirmar({ titulo: 'Eliminar caso', mensaje: '¿Eliminar este reclamo u observación de forma permanente?', boton: 'Eliminar', peligro: true }))) {
       try { await api(`/reclamos/${b.dataset.borrar}`, { method: 'DELETE' }); toast('Caso eliminado'); cargar(); } catch (err) { toast((err as Error).message, 'error'); }
@@ -213,9 +246,14 @@ const tipos = [
     });
   });
 
-  ['#f-q', '#f-estado', '#f-tipo'].forEach((s) => $(s).addEventListener('input', pintar));
+  ['#f-q', '#f-tipo', '#f-prio', '#f-orden'].forEach((s) => $(s).addEventListener('input', pintar));
+  $('#f-estado').addEventListener('input', () => { pintarStats(); pintar(); });
 
   (async () => {
+    // [Evaluación heurística H4] «Enviar observación» desde un evento llega con ?tipo=observacion: se marca ese tipo
+    const tipoUrl = qs('tipo');
+    const radio = tipoUrl ? form.querySelector<HTMLInputElement>(`input[name="tipo"][value="${tipoUrl}"]`) : null;
+    if (radio) radio.checked = true;
     await llenarEventos($<HTMLSelectElement>('#evento_id'), { vacio: 'General (sin evento específico)', preferido: qs('evento') });
     await cargar();
     if (qs('evento')) $<HTMLInputElement>('#asunto').focus();

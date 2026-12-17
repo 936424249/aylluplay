@@ -40,6 +40,7 @@ import Icon from '../components/Icon.astro';
 
 <script>
   import { api, sesion, ApiError, type Usuario } from '../lib/api';
+  import { feedback, esperarSonido } from '../lib/feedback';
   import { Validador, R, activarVerPassword } from '../lib/validacion';
   import { $, conCarga, qs, toast } from '../lib/ui';
   import { t } from '../lib/i18n';
@@ -77,6 +78,9 @@ import Icon from '../components/Icon.astro';
         else localStorage.removeItem('ap_recordar');
         sesion.guardar(r.token, r.usuario);
         sessionStorage.setItem('ap_flash', `${t('¡Bienvenido(a)!')} ${r.usuario.nombres.split(' ')[0]}`);
+        // Sonido de bienvenida: se espera a que suene antes de pasar a Inicio
+        feedback.bienvenida();
+        await esperarSonido();
         location.href = '/';
       } catch (err) {
         if (err instanceof ApiError && Object.keys(err.errores).length) v.errores(err.errores);

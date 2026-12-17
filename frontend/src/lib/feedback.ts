@@ -117,6 +117,20 @@ export const feedback = {
     tono(392, 0, 0.35, 'triangle', 0.5, 261.63);
     vibrar(FIRMAS.cancelacion.haptico);
   },
+  /** Inicio de sesión o registro correcto: arpegio ascendente Do5-Mi5-Sol5 (bienvenida, ≈ 450 ms) */
+  bienvenida() {
+    tono(523.25, 0, 0.12, 'sine');
+    tono(659.25, 0.13, 0.12, 'sine');
+    tono(783.99, 0.26, 0.2, 'sine');
+    vibrar([40, 60, 40]);
+  },
+  /** Cierre de sesión: el mismo arpegio pero descendente y más suave Sol5-Mi5-Do5 (despedida, ≈ 450 ms) */
+  despedida() {
+    tono(783.99, 0, 0.12, 'sine', 0.7);
+    tono(659.25, 0.13, 0.12, 'sine', 0.7);
+    tono(523.25, 0.26, 0.2, 'sine', 0.7);
+    vibrar([30]);
+  },
   /** Aviso neutro de dos notas iguales (La4-La4): "atención, necesito que decidas" (conflictos y sugerencias) */
   aviso() {
     tono(440, 0, 0.09, 'sine', 0.8);
@@ -157,3 +171,5 @@ export function iniciarSonidoBotones() {
     feedback.tap();
   }, true);
 };
+/** Espera a que termine un sonido antes de cambiar de página (si el sonido está apagado no se espera) */
+export const esperarSonido = (ms = 480) => new Promise<void>((ok) => setTimeout(ok, leerPrefs().sonido ? ms : 0));

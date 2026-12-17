@@ -67,7 +67,8 @@ import Icon from '../components/Icon.astro';
       <div class="card p-5">
         <h3 class="card-title mb-4"><Icon name="sliders" class="w-5 h-5 text-brand-500" /><span data-i18n>Accesos rápidos</span></h3>
         <div class="grid grid-cols-2 gap-3">
-          <a href="/eventos/crear" class="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center text-sm font-semibold hover:border-brand-400 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-brand-500/10"><span class="text-brand-500"><Icon name="calendarPlus" class="w-6 h-6" /></span><span data-i18n>Crear evento</span></a>
+          <!-- [Evaluación heurística H4/H8] «Crear evento» ya está arriba: aquí se ofrece otra tarea en lugar de repetirla -->
+          <a href="/resultados" class="avanzado flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center text-sm font-semibold hover:border-brand-400 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-brand-500/10"><span class="text-brand-500"><Icon name="trophy" class="w-6 h-6" /></span><span data-i18n>Resultados</span></a>
           <a href="/participantes?nuevo=1" class="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center text-sm font-semibold hover:border-brand-400 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-brand-500/10"><span class="text-emerald-500"><Icon name="userPlus" class="w-6 h-6" /></span><span data-i18n>Inscribir</span></a>
           <a href="/calendario" class="avanzado flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center text-sm font-semibold hover:border-brand-400 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-brand-500/10"><span class="text-blue-500"><Icon name="calendar" class="w-6 h-6" /></span><span data-i18n>Calendario</span></a>
           <a href="/reclamos" class="flex flex-col items-center gap-2 rounded-xl border border-slate-200 p-4 text-center text-sm font-semibold hover:border-brand-400 hover:bg-brand-50 dark:border-white/10 dark:hover:bg-brand-500/10"><span class="text-pink-500"><Icon name="message" class="w-6 h-6" /></span><span data-i18n>Reclamo</span></a>
@@ -106,8 +107,9 @@ import Icon from '../components/Icon.astro';
         </div>
       </a>`;
     $('#stats').innerHTML = [
-      tarjeta('Eventos activos', s.activos, 'calendar', 'bg-blue-100 text-blue-600 dark:bg-blue-500/15', '', '/eventos'),
-      tarjeta('Participantes', s.participantes, 'users', 'bg-brand-100 text-brand-600 dark:bg-brand-500/15', '', '/participantes'),
+      // [Evaluación heurística H7/H1] Cada indicador abre la lista con el mismo filtro con el que se contó
+      tarjeta('Eventos activos', s.activos, 'calendar', 'bg-blue-100 text-blue-600 dark:bg-blue-500/15', '', '/eventos?estado=vigentes'),
+      tarjeta('Participantes', s.participantes, 'users', 'bg-brand-100 text-brand-600 dark:bg-brand-500/15', '', '/participantes?evento=todos'),
       tarjeta('Próximos eventos', s.proximos, 'calendarPlus', 'bg-purple-100 text-purple-600 dark:bg-purple-500/15', '', '/calendario'),
       admin
         ? tarjeta('Reclamos abiertos', s.reclamos, 'message', 'bg-pink-100 text-pink-600 dark:bg-pink-500/15', '', '/reclamos')
@@ -125,7 +127,8 @@ import Icon from '../components/Icon.astro';
     pintarHuella(s.huella);
 
     const prox = eventos.filter((e) => !['cancelado', 'finalizado'].includes(e.estado)).slice(0, 6);
-    $('#proximos').innerHTML = prox.length ? prox.map(tarjetaEvento).join('') : `<div class="card md:col-span-3">${vacio('Aún no hay eventos programados. ¡Crea el primero!', 'calendar')}</div>`;
+    // [Evaluación heurística H8] En Inicio las tarjetas son resumidas (sin descripción ni ocupación): el detalle está en «Ver detalles»
+    $('#proximos').innerHTML = prox.length ? prox.map((e) => tarjetaEvento(e, true)).join('') : `<div class="card md:col-span-3">${vacio('Aún no hay eventos programados. ¡Crea el primero!', 'calendar')}</div>`;
   }
 
   /** [Norman · Reflexivo] + [Actividad 23 · Microinteracción: contador que sube hasta el valor] */

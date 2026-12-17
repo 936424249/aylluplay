@@ -15,27 +15,33 @@ import Icon from '../components/Icon.astro';
     </div>
   </div>
 
-  <section class="card no-print mb-6 grid gap-4 p-4 lg:grid-cols-[2fr_1fr_1fr]">
-    <div class="flex items-center gap-3"><label for="sel-evento" class="font-bold whitespace-nowrap">Evento</label><select id="sel-evento" class="input"></select></div>
-    <div class="flex items-center gap-3"><label for="sel-fase" class="font-bold">Fase</label><select id="sel-fase" class="input"><option value="">Todas (General)</option></select></div>
-    <div class="flex items-center gap-3"><label for="sel-estado" class="font-bold">Partidos</label><select id="sel-estado" class="input"><option value="">Todos</option><option value="1">Jugados</option><option value="0">Pendientes</option></select></div>
+  <!-- [Evaluación heurística H8] En el celular las etiquetas van arriba del selector: así el nombre del evento se lee completo -->
+  <section class="card no-print mb-6 grid min-w-0 gap-4 p-4 lg:grid-cols-[2fr_1fr_1fr]">
+    <div class="min-w-0"><label for="sel-evento" class="label">Evento</label><select id="sel-evento" class="input min-w-0"></select></div>
+    <div class="min-w-0"><label for="sel-fase" class="label">Fase</label><select id="sel-fase" class="input"><option value="">Todas (General)</option></select></div>
+    <div class="min-w-0"><label for="sel-estado" class="label">Partidos</label><select id="sel-estado" class="input"><option value="">Todos</option><option value="1">Jugados</option><option value="0">Pendientes</option></select></div>
   </section>
 
   <p class="mb-4 hidden text-lg font-bold print:block" id="titulo-print"></p>
   <div id="stats" class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4"></div>
 
-  <div class="mb-6 grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-    <section class="card p-5">
-      <div class="mb-3 flex items-center justify-between gap-2">
+  <div class="mb-6 grid gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)] [&>*]:min-w-0">
+    <section class="card min-w-0 p-5">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h2 class="card-title"><span class="text-brand-500"><Icon name="chart" class="w-5 h-5" /></span>Tabla de posiciones <span class="text-sm font-medium text-slate-500">(en vivo)</span></h2>
         <span id="fase-badge" class="badge bg-brand-100 text-brand-700 dark:bg-brand-500/15 dark:text-brand-300">Fase: Grupo único</span>
       </div>
-      <div class="overflow-x-auto">
-        <table class="tabla text-center">
-          <thead><tr><th>#</th><th class="!text-left">Equipo</th><th>PJ</th><th>G</th><th>E</th><th>P</th><th>GF</th><th>GC</th><th>DG</th><th>Pts</th></tr></thead>
-          <tbody id="tabla"></tbody>
+      <!-- [Evaluación heurística H10/H2/H8] Las abreviaturas ahora tienen nombre completo (abbr + leyenda) y cambian según el deporte:
+           goles en fútbol, puntos en básquet y sets en vóley. En celular se ocultan G, E, P, a favor y en contra
+           para que se vean siempre la posición, el equipo, la diferencia y los puntos (sin mover toda la página). -->
+      <div class="tabla-scroll" tabindex="0" role="region" aria-label="Tabla de posiciones">
+        <table class="tabla tabla-compacta text-center">
+          <thead><tr><th>#</th><th class="!text-left">Equipo</th><th><abbr title="Partidos jugados">PJ</abbr></th><th class="max-sm:hidden"><abbr title="Ganados">G</abbr></th><th class="max-sm:hidden"><abbr title="Empatados">E</abbr></th><th class="max-sm:hidden"><abbr title="Perdidos">P</abbr></th><th class="max-sm:hidden"><abbr id="abbr-f" title="Goles a favor">GF</abbr></th><th class="max-sm:hidden"><abbr id="abbr-c" title="Goles en contra">GC</abbr></th><th><abbr id="abbr-d" title="Diferencia de goles">DG</abbr></th><th><abbr title="Puntos en la tabla">Pts</abbr></th></tr></thead>
+          <tbody id="tabla">{Array.from({ length: 6 }).map(() => <tr class="fila-esqueleto" aria-hidden="true">{Array.from({ length: 10 }).map((_, c) => <td><div class={`skeleton h-3 ${c === 1 ? "w-36" : "w-14"}`}></div></td>)}</tr>)}</tbody>
         </table>
       </div>
+      <p id="leyenda-tabla" class="mt-3 text-xs leading-relaxed text-slate-600 dark:text-slate-300"></p>
+      <p id="sync-tabla" class="mt-1 flex items-center gap-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-400" aria-live="polite"></p>
     </section>
 
     <div class="space-y-6">
@@ -46,9 +52,9 @@ import Icon from '../components/Icon.astro';
           <select id="sel-partido" name="partido" class="input"></select>
           <p class="field-error" data-error="partido"></p>
           <div class="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-3">
-            <div class="text-center"><p id="rl-local" class="mb-2 truncate text-sm font-bold">Local</p><input name="goles_local" class="input text-center !text-2xl font-extrabold" data-filtro="digitos" inputmode="numeric" maxlength="2" placeholder="0" aria-label="Goles local" /></div>
+            <div class="text-center"><p id="rl-local" class="mb-2 truncate text-sm font-bold">Local</p><input name="goles_local" class="input text-center !text-2xl font-extrabold" data-filtro="digitos" inputmode="numeric" maxlength="3" placeholder="0" aria-label="Goles local" /></div>
             <span class="mt-6 text-2xl font-bold text-slate-400">–</span>
-            <div class="text-center"><p id="rl-visit" class="mb-2 truncate text-sm font-bold">Visitante</p><input name="goles_visitante" class="input text-center !text-2xl font-extrabold" data-filtro="digitos" inputmode="numeric" maxlength="2" placeholder="0" aria-label="Goles visitante" /></div>
+            <div class="text-center"><p id="rl-visit" class="mb-2 truncate text-sm font-bold">Visitante</p><input name="goles_visitante" class="input text-center !text-2xl font-extrabold" data-filtro="digitos" inputmode="numeric" maxlength="3" placeholder="0" aria-label="Goles visitante" /></div>
           </div>
           <p class="field-error text-center" data-error="goles_local"></p><p class="field-error text-center" data-error="goles_visitante"></p>
           <button id="btn-guardar-res" class="btn-primary mt-2 w-full !py-3"><Icon name="check" class="w-5 h-5" />Guardar resultado</button>
@@ -75,18 +81,18 @@ import Icon from '../components/Icon.astro';
     </div>
   </div>
 
-  <section class="card mb-6 p-5">
+  <section class="card mb-6 min-w-0 p-5">
     <h2 class="card-title mb-3"><span class="text-brand-500"><Icon name="list" class="w-5 h-5" /></span>Fixture y resultados</h2>
-    <div class="overflow-x-auto"><table class="tabla"><thead><tr><th>Jornada</th><th>Fecha</th><th class="text-right">Local</th><th class="text-center">Marcador</th><th>Visitante</th><th>Estado</th><th class="solo-admin no-print text-right">Acciones</th></tr></thead><tbody id="partidos"></tbody></table></div>
+    <div class="tabla-scroll" tabindex="0" role="region" aria-label="Fixture y resultados"><table class="tabla"><thead><tr><th>Jornada</th><th>Fecha</th><th class="text-right">Local</th><th class="text-center">Marcador</th><th>Visitante</th><th>Estado</th><th class="solo-admin no-print text-right">Acciones</th></tr></thead><tbody id="partidos">{Array.from({ length: 5 }).map(() => <tr class="fila-esqueleto" aria-hidden="true">{Array.from({ length: 7 }).map((_, c) => <td><div class={`skeleton h-3 ${c === 2 ? "w-36" : "w-14"}`}></div></td>)}</tr>)}</tbody></table></div>
   </section>
 
-  <div class="grid gap-6 xl:grid-cols-2">
+  <div class="grid gap-6 xl:grid-cols-2 [&>*]:min-w-0">
     <section class="card p-5">
       <h2 class="card-title mb-4"><span class="text-brand-500"><Icon name="users" class="w-5 h-5" /></span>Inscripciones por categoría</h2>
       <div id="donut" class="flex flex-wrap items-center gap-8"></div>
     </section>
     <section class="card p-5">
-      <h2 class="card-title mb-4"><span class="text-brand-500"><Icon name="chartLine" class="w-5 h-5" /></span>Goles por jornada</h2>
+      <h2 class="card-title mb-4"><span class="text-brand-500"><Icon name="chartLine" class="w-5 h-5" /></span><span id="titulo-linea">Goles por jornada</span></h2>
       <div id="linea"></div>
     </section>
   </div>
@@ -97,7 +103,8 @@ import Icon from '../components/Icon.astro';
   import { api, sesion, ApiError } from '../lib/api';
   import { icon } from '../lib/icons';
   import { TIPOS } from '../lib/config';
-  import { $, esc, toast, confirmar, conCarga, qs, fecha, hora, avatar, vacio, descargarCSV, hoyISO, badge } from '../lib/ui';
+  import { $, esc, toast, confirmar, conCarga, qs, fecha, hora, avatar, vacio, descargarCSV, hoyISO, badge, sinTildes, filasEsqueleto } from '../lib/ui';
+  import { t as tr } from '../lib/i18n';
   import { Validador, R } from '../lib/validacion';
   import { llenarEventos } from '../lib/selector';
   import type { Evento } from '../lib/eventos';
@@ -108,16 +115,38 @@ import Icon from '../components/Icon.astro';
   let datos: { tabla: any[]; total: number; jugados: number; golesPorJornada: { jornada: number; goles: number }[] } = { tabla: [], total: 0, jugados: 0, golesPorJornada: [] };
   let partidos: any[] = [];
   let equipos: any[] = [];
+  /** Términos según el deporte (el básquet no usa «goles» y el vóley cuenta sets) */
+  let term = { unidad: 'goles', af: 'GF', ac: 'GC', dif: 'DG' };
+  function terminos(ev: Evento) {
+    const n = sinTildes(`${ev.nombre} ${ev.descripcion}`);
+    if (/basquet|basket|3x3/.test(n)) return { unidad: 'puntos', af: 'PF', ac: 'PC', dif: 'DP' };
+    if (/voley|voleibol/.test(n)) return { unidad: 'sets', af: 'SF', ac: 'SC', dif: 'DS' };
+    return { unidad: 'goles', af: 'GF', ac: 'GC', dif: 'DG' };
+  }
 
   async function cargar() {
     const id = sel.value;
     if (!id) return;
     const ev = eventos.find((e) => String(e.id) === id)!;
+    // Skeleton Screens al cambiar de evento: la tabla y el fixture muestran su forma mientras responde el backend
+    $('#tabla').innerHTML = filasEsqueleto(6, 10); $('#partidos').innerHTML = filasEsqueleto(5, 7);
     const [t, ps, eqs, res, insc] = await Promise.all([
       api(`/partidos/tabla?evento_id=${id}`), api<any[]>(`/partidos?evento_id=${id}`), api<any[]>(`/equipos?evento_id=${id}`),
       api(`/participantes/resumen?evento_id=${id}`), api<{ tipo: string; total: number }[]>('/stats/inscripciones'),
     ]);
     datos = t; partidos = ps; equipos = eqs;
+    term = terminos(ev);
+    const U = term.unidad, Ucap = U[0].toUpperCase() + U.slice(1);
+    $('#abbr-f').textContent = term.af; $('#abbr-f').title = tr(`${Ucap} a favor`);
+    $('#abbr-c').textContent = term.ac; $('#abbr-c').title = tr(`${Ucap} en contra`);
+    $('#abbr-d').textContent = term.dif; $('#abbr-d').title = tr(`Diferencia de ${U}`);
+    $('#leyenda-tabla').innerHTML = `<b>${tr('Cómo leer la tabla:')}</b> PJ = ${tr('partidos jugados')} · G = ${tr('ganados')} · E = ${tr('empatados')} · P = ${tr('perdidos')} · ${term.af} = ${tr(`${U} a favor`)} · ${term.ac} = ${tr(`${U} en contra`)} · ${term.dif} = ${tr(`diferencia de ${U}`)} · Pts = ${tr('puntos (3 por victoria, 1 por empate)')}.`;
+    $('#titulo-linea').textContent = tr(`${Ucap} por jornada`);
+    fRes.goles_local.setAttribute('aria-label', tr(`${Ucap} del local`));
+    fRes.goles_visitante.setAttribute('aria-label', tr(`${Ucap} del visitante`));
+    // [Evaluación heurística H1] Señal de que la tabla está al día con los partidos registrados
+    const ahora = new Date();
+    $('#sync-tabla').innerHTML = `${icon('checkCircle', 'w-4 h-4')}${tr('Tabla actualizada con')} ${t.jugados} ${tr(t.jugados === 1 ? 'partido jugado' : 'partidos jugados')} · ${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
     $('#titulo-print').textContent = `Reporte: ${contenido(ev.nombre)} – generado el ${fecha(hoyISO())}`;
 
     // fases (jornadas)
@@ -130,19 +159,19 @@ import Icon from '../components/Icon.astro';
     // indicadores
     const pct = t.total ? Math.round((t.jugados / t.total) * 100) : 0;
     const asis = res.confirmados ? Math.round((res.asistentes / res.confirmados) * 100) : 0;
-    const finalizados = eventos.filter((e) => e.estado === 'finalizado').length;
+    // [Evaluación heurística H2] Antes este bloque mezclaba un dato global («Eventos completados 14 / 55») con los del evento
     const ring = (p: number, c: string) => `<svg viewBox="0 0 36 36" class="h-16 w-16 -rotate-90"><circle cx="18" cy="18" r="15" fill="none" stroke-width="4" class="stroke-slate-100 dark:stroke-white/10"/><circle cx="18" cy="18" r="15" fill="none" stroke="${c}" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(p / 100) * 94.2} 94.2"/></svg>`;
     $('#stats').innerHTML = `
       <div class="card flex items-center gap-4 p-5"><span class="flex h-14 w-14 items-center justify-center rounded-full bg-blue-100 text-blue-600 dark:bg-blue-500/15">${icon('ball', 'w-7 h-7')}</span><div class="flex-1"><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Partidos jugados</p><p class="text-3xl font-extrabold">${t.jugados} / ${t.total}</p><div class="mt-1 flex items-center gap-2"><div class="h-2 flex-1 rounded-full bg-slate-100 dark:bg-white/10"><div class="h-2 rounded-full bg-blue-600" style="width:${pct}%"></div></div><span class="text-xs font-bold text-blue-600">${pct}%</span></div></div></div>
       <div class="card flex items-center gap-4 p-5"><span class="flex h-14 w-14 items-center justify-center rounded-full bg-brand-100 text-brand-600 dark:bg-brand-500/15">${icon('users', 'w-7 h-7')}</span><div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Participantes</p><p class="text-3xl font-extrabold">${res.inscritos - res.rechazados}</p><p class="text-sm text-slate-500">(${res.equipos} equipos)</p></div></div>
       <div class="card flex items-center gap-4 p-5"><span class="flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-600 dark:bg-emerald-500/15">${icon('checkCircle', 'w-7 h-7')}</span><div class="flex-1"><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Asistencia</p><p class="text-3xl font-extrabold whitespace-nowrap">${asis}%</p><p class="text-sm text-slate-500">${res.asistentes} de ${res.confirmados}</p></div>${ring(asis, '#22c55e')}</div>
-      <div class="card flex items-center gap-4 p-5"><span class="flex h-14 w-14 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-500/15">${icon('calendar', 'w-7 h-7')}</span><div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">Eventos completados</p><p class="text-3xl font-extrabold">${finalizados} / ${eventos.length}</p></div></div>`;
+      <div class="card flex items-center gap-4 p-5"><span class="flex h-14 w-14 items-center justify-center rounded-full bg-purple-100 text-purple-600 dark:bg-purple-500/15">${icon('trophy', 'w-7 h-7')}</span><div><p class="text-sm font-semibold text-slate-600 dark:text-slate-300">${tr(`${term.unidad[0].toUpperCase() + term.unidad.slice(1)} anotados`)}</p><p class="text-3xl font-extrabold">${t.tabla.reduce((a: number, r: any) => a + Number(r.gf), 0)}</p><p class="text-sm text-slate-500">${tr('en este evento')}</p></div></div>`;
 
     // tabla de posiciones
     $('#tabla').innerHTML = t.tabla.length ? t.tabla.map((r: any, i: number) => `<tr class="${i === 0 && r.pj ? 'bg-emerald-50 dark:bg-emerald-500/10' : ''}">
         <td class="font-bold">${i + 1}${i === 0 && r.pj ? ' 🏆' : ''}</td>
-        <td class="!text-left"><span class="flex items-center gap-2 font-bold whitespace-nowrap">${avatar(r.equipo, 'w-7 h-7 text-[10px]')}${esc(contenido(r.equipo))}</span></td>
-        <td>${r.pj}</td><td>${r.g}</td><td>${r.e}</td><td>${r.p}</td><td>${r.gf}</td><td>${r.gc}</td><td class="${r.dg > 0 ? 'text-emerald-600' : r.dg < 0 ? 'text-rose-600' : ''}">${r.dg > 0 ? '+' : ''}${r.dg}</td>
+        <td class="!text-left"><span class="flex items-center gap-2 font-bold"><span class="hidden 2xl:inline-flex">${avatar(r.equipo, 'w-7 h-7 text-[10px]')}</span>${esc(contenido(r.equipo))}</span></td>
+        <td>${r.pj}</td><td class="max-sm:hidden">${r.g}</td><td class="max-sm:hidden">${r.e}</td><td class="max-sm:hidden">${r.p}</td><td class="max-sm:hidden">${r.gf}</td><td class="max-sm:hidden">${r.gc}</td><td class="${r.dg > 0 ? 'text-emerald-700 dark:text-emerald-400' : r.dg < 0 ? 'text-rose-700 dark:text-rose-400' : ''}">${r.dg > 0 ? '+' : ''}${r.dg}</td>
         <td><span class="inline-block min-w-9 rounded-lg bg-brand-500 px-2 py-1 font-extrabold text-white">${r.pts}</span></td></tr>`).join('')
       : `<tr><td colspan="10">${vacio('Este evento no tiene equipos registrados', 'team')}</td></tr>`;
 
@@ -153,6 +182,7 @@ import Icon from '../components/Icon.astro';
     sincronizarMarcador();
     const opts = '<option value="">Selecciona</option>' + eqs.map((q) => `<option value="${q.id}">${esc(contenido(q.nombre))}</option>`).join('');
     $('#pp-local').innerHTML = opts; $('#pp-visit').innerHTML = opts;
+    excluirLocal();
     $<HTMLInputElement>('#pp-lugar').value = ev.lugar;
     $<HTMLInputElement>('#pp-jornada').value = String(Math.max(1, ...ps.map((p) => p.jornada)));
     $<HTMLInputElement>('#pp-hora').value = ev.hora_inicio.slice(0, 5);
@@ -219,8 +249,8 @@ import Icon from '../components/Icon.astro';
   const fRes = $<HTMLFormElement>('#form-resultado');
   const vRes = new Validador(fRes, {
     partido: [R.requerido('No hay partido seleccionado')],
-    goles_local: [R.requerido('Ingresa el marcador'), R.entero(0, 99)],
-    goles_visitante: [R.requerido('Ingresa el marcador'), R.entero(0, 99)],
+    goles_local: [R.requerido('Ingresa el marcador'), R.entero(0, 199)],
+    goles_visitante: [R.requerido('Ingresa el marcador'), R.entero(0, 199)],
   });
   function sincronizarMarcador() {
     const p = partidos.find((x) => String(x.id) === $<HTMLSelectElement>('#sel-partido').value);
@@ -234,10 +264,17 @@ import Icon from '../components/Icon.astro';
   fRes.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!vRes.validarTodo()) return;
+    // [Evaluación heurística H1/H5] Guardar el mismo marcador otra vez ya no muestra «¡Guardado!» como si fuera nuevo
+    const pSel = partidos.find((x) => String(x.id) === $<HTMLSelectElement>('#sel-partido').value);
+    const gl = Number((fRes.goles_local as HTMLInputElement).value), gv = Number((fRes.goles_visitante as HTMLInputElement).value);
+    if (pSel?.jugado && Number(pSel.goles_local) === gl && Number(pSel.goles_visitante) === gv) {
+      toast(tr('Ese resultado ya estaba guardado: no hubo cambios.'), 'info');
+      return;
+    }
     await conCarga($<HTMLButtonElement>('#btn-guardar-res'), async () => {
       try {
         await api(`/partidos/${$<HTMLSelectElement>('#sel-partido').value}/resultado`, { method: 'PUT', body: { goles_local: (fRes.goles_local as HTMLInputElement).value, goles_visitante: (fRes.goles_visitante as HTMLInputElement).value } });
-        toast('Resultado guardado. Tabla actualizada.');
+        toast(pSel?.jugado ? tr('Resultado corregido. La tabla se recalculó.') : tr('Resultado guardado. La tabla se recalculó.'));
         cargar();
       } catch (err) { if (err instanceof ApiError) vRes.errores(err.errores); toast((err as Error).message, 'error'); }
     });
@@ -245,6 +282,13 @@ import Icon from '../components/Icon.astro';
 
   // ---- Programar partido ----
   const fPar = $<HTMLFormElement>('#form-partido');
+  /** [Evaluación heurística H5] El equipo elegido como local no se puede elegir también como visitante */
+  function excluirLocal() {
+    const loc = $<HTMLSelectElement>('#pp-local').value, vis = $<HTMLSelectElement>('#pp-visit');
+    [...vis.options].forEach((o) => { o.disabled = !!o.value && o.value === loc; if (o.disabled) o.textContent = o.textContent!.replace(/ \(es el local\)$/, '') + ' (es el local)'; else o.textContent = o.textContent!.replace(/ \(es el local\)$/, ''); });
+    if (vis.value && vis.value === loc) vis.value = '';
+  }
+  $('#pp-local').addEventListener('change', excluirLocal);
   const vPar = new Validador(fPar, {
     local_id: [R.requerido('Elige el local')],
     visitante_id: [R.requerido('Elige el visitante'), (v, f) => (v && v === (f.local_id as HTMLSelectElement).value ? 'No puede ser el mismo equipo' : null)],

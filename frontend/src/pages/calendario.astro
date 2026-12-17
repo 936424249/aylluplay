@@ -30,7 +30,8 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
           <button id="prev" class="btn-outline !px-3" aria-label="Anterior"><Icon name="chevronLeft" class="w-4 h-4" /></button>
           <button id="next" class="btn-outline !px-3" aria-label="Siguiente"><Icon name="chevronRight" class="w-4 h-4" /></button>
           <button id="hoy" class="btn-outline btn-sm">Hoy</button>
-          <h2 id="titulo-mes" class="flex items-center gap-2 text-2xl font-extrabold text-navy-900 dark:text-white"></h2>
+          <!-- [Evaluación heurística H6] El título del mes estaba vacío mientras cargaba: ahora se escribe de inmediato -->
+          <h2 id="titulo-mes" class="flex items-center gap-2 text-2xl font-extrabold text-navy-900 dark:text-white" aria-live="polite">Cargando calendario…</h2>
           <div class="ml-auto flex rounded-xl border border-slate-200 p-1 dark:border-white/10">
             <button class="vista rounded-lg px-3 py-1.5 text-sm font-semibold" data-vista="mes"><span class="inline-flex items-center gap-1.5"><Icon name="calendar" class="w-4 h-4" />Mes</span></button>
             <button class="vista rounded-lg px-3 py-1.5 text-sm font-semibold" data-vista="semana"><span class="inline-flex items-center gap-1.5"><Icon name="list" class="w-4 h-4" />Semana</span></button>
@@ -71,7 +72,7 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
   import { api, sesion } from '../lib/api';
   import { icon } from '../lib/icons';
   import { TIPOS } from '../lib/config';
-  import { $, $$, esc, toast, hoyISO, parseISO, toISO, fecha, hora, MESES_LARGOS, vacio, badgeEstadoEvento } from '../lib/ui';
+  import { $, $$, esc, toast, hoyISO, parseISO, toISO, fecha, hora, MESES_LARGOS, vacio, badgeEstadoEvento, estadoEfectivo } from '../lib/ui';
   import { abrirReprogramar } from '../lib/reprogramar';
   import type { Evento } from '../lib/eventos';
 
@@ -84,7 +85,7 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
 
   const filtrados = () => {
     const tipo = $<HTMLSelectElement>('#f-tipo').value, estado = $<HTMLSelectElement>('#f-estado').value;
-    return eventos.filter((e) => (!tipo || e.tipo === tipo) && (!estado || e.estado === estado));
+    return eventos.filter((e) => (!tipo || e.tipo === tipo) && (!estado || estadoEfectivo(e) === estado));
   };
   const enDia = (iso: string) => filtrados().filter((e) => e.fecha_inicio <= iso && e.fecha_fin >= iso);
 
@@ -208,7 +209,7 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
     $('#panel-horarios').innerHTML = `<p class="mb-3 flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold ${nConf ? 'bg-rose-50 text-rose-700 dark:bg-rose-500/10 dark:text-rose-300' : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300'}">${icon(nConf ? 'alert' : 'checkCircle', 'w-4 h-4')}${nConf ? `${nConf} eventos tienen cruce de horario en el mismo lugar` : 'Sin cruces de horario en este período'}</p>
       <div class="overflow-x-auto"><table class="tabla"><thead><tr><th>Evento</th><th>Fechas</th><th>Horario</th><th>Lugar</th><th>Estado</th>${admin ? '<th></th>' : ''}</tr></thead><tbody>
       ${l.map((e) => `<tr class="${conflicto(e) ? 'bg-rose-50/60 dark:bg-rose-500/5' : ''}"><td><a class="font-bold hover:underline" href="/eventos/detalle?id=${e.id}">${esc(contenido(e.nombre))}</a>${conflicto(e) ? `<span class="ml-1 text-rose-600" title="Cruce de horario">${icon('alert', 'inline w-4 h-4')}</span>` : ''}</td>
-        <td class="whitespace-nowrap">${esc(fecha(e.fecha_inicio))}${e.fecha_fin !== e.fecha_inicio ? ' – ' + esc(fecha(e.fecha_fin)) : ''}</td><td class="whitespace-nowrap">${hora(e.hora_inicio)} – ${hora(e.hora_fin)}</td><td>${esc(contenido(e.lugar))}</td><td>${badgeEstadoEvento(e.estado)}</td>
+        <td class="whitespace-nowrap">${esc(fecha(e.fecha_inicio))}${e.fecha_fin !== e.fecha_inicio ? ' – ' + esc(fecha(e.fecha_fin)) : ''}</td><td class="whitespace-nowrap">${hora(e.hora_inicio)} – ${hora(e.hora_fin)}</td><td>${esc(contenido(e.lugar))}</td><td>${badgeEstadoEvento(e.estado, e)}</td>
         ${admin ? `<td><button class="btn-outline btn-sm" data-reprog="${e.id}">${icon('calendar', 'w-3.5 h-3.5')}Reprogramar</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="6">${vacio('Sin eventos en este período', 'calendar')}</td></tr>`}
       </tbody></table></div>`;
   }
@@ -225,6 +226,7 @@ import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
   }
 
   async function cargar() {
+    pintar(); // dibuja el mes (y su título) aunque los eventos todavía no lleguen
     eventos = await api<Evento[]>('/eventos');
     pintar();
   }

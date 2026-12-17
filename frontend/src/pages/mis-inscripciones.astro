@@ -1,0 +1,17 @@
+---
+// [Evaluación heurística H9] La dirección /mis-inscripciones mostraba la página 404.
+// Ahora lleva directamente a «Mis inscripciones» (Participantes filtrado por mis registros).
+---
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta http-equiv="refresh" content="0; url=/participantes?mias=1" />
+    <title>Mis inscripciones · AylluPlay</title>
+    <script is:inline>location.replace('/participantes?mias=1');</script>
+  </head>
+  <body>
+    <p>Te llevamos a <a href="/participantes?mias=1">Mis inscripciones</a>…</p>
+  </body>
+</html>

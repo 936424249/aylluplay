@@ -1,0 +1,29 @@
+CAMBIOS PARA LA ENTREGA FINAL (PWA + SKELETON SCREENS)
+Copia estas carpetas encima de tu proyecto E:\aylluplay (reemplaza los archivos).
+
+NUEVO
+  frontend/src/lib/almacen.ts      IndexedDB: copia de consultas por usuario + cola de envíos pendientes
+
+MODIFICADOS
+  frontend/public/sw.js            Service Worker v2: precarga páginas y recursos, cache-first /_astro,
+                                   network-first en páginas, offline.html; control de versiones
+  frontend/public/pwa-register.js  Aviso «Hay una versión nueva — Actualizar» y revisión cada hora
+  frontend/src/lib/api.ts          Sin red: consultas desde IndexedDB y envíos a la cola
+  frontend/src/lib/conexion.ts     Sincronización automática al volver la red; aviso de datos guardados
+  frontend/src/lib/ui.ts           filasEsqueleto(), tarjetasEsqueleto(), ocupado() (aria-busy)
+  frontend/src/lib/microcopy.ts    Mensaje de envío en cola (se muestra como aviso, no como error)
+  frontend/src/pages/participantes, usuarios, reclamos, resultados .astro   Skeleton Screens
+  frontend/src/i18n/qu-extra.json, en-extra.json   Textos nuevos en quechua e inglés
+
+SONIDOS E INSTALACIÓN (última actualización)
+  frontend/src/lib/feedback.ts     Sonido de bienvenida (Do-Mi-Sol, sube) y de despedida (Sol-Mi-Do, baja)
+  frontend/src/pages/login.astro, registro.astro   Suena al ingresar o registrarse con éxito
+  frontend/src/lib/api.ts          Suena al cerrar sesión
+  frontend/src/layouts/AuthLayout.astro   Caja «Instala AylluPlay» en login y registro (sin iniciar sesión)
+  frontend/public/pwa-register.js  Muestra esa caja solo si se puede instalar; en iPhone da las instrucciones
+
+DESPUÉS DE COPIAR
+  1. cd frontend && npm run build   (debe terminar sin errores)
+  2. git add . && git commit -m "PWA offline con IndexedDB y skeletons" && git push
+     Render vuelve a publicar solo la web.
+  3. En el navegador, la primera vez puede salir «Hay una versión nueva»: pulsa Actualizar.

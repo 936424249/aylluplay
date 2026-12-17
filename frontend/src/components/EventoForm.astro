@@ -3,8 +3,19 @@ import Icon from './Icon.astro';
 import { TIPOS, ESTADOS_EVENTO } from '../lib/config';
 interface Props { modo: 'crear' | 'editar' }
 const { modo } = Astro.props;
-const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
+// [Evaluación heurística H4] El último paso se llamaba «Publicar», igual que el botón final «Publicar evento».
+// Ahora el paso es «Contacto y revisión» y solo el botón publica.
+const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Contacto y revisión'];
 ---
+<!-- [Evaluación heurística H3] Ruta de navegación para saber dónde estás y volver sin perder el rumbo -->
+<nav aria-label="Ruta de navegación" class="mb-3 text-sm">
+  <ol class="flex flex-wrap items-center gap-1.5 text-slate-500 dark:text-slate-400">
+    <li><a href="/eventos" class="font-semibold text-navy-600 hover:underline dark:text-brand-400">Eventos</a></li>
+    <li aria-hidden="true">›</li>
+    {modo === 'editar' && <><li><a id="miga-detalle" href="/eventos" class="font-semibold text-navy-600 hover:underline dark:text-brand-400">Detalle del evento</a></li><li aria-hidden="true">›</li></>}
+    <li aria-current="page" class="font-semibold text-navy-900 dark:text-white">{modo === 'crear' ? 'Crear evento' : 'Editar evento'}</li>
+  </ol>
+</nav>
 <!-- Encabezado -->
 <section class="relative mb-6 overflow-hidden rounded-3xl border border-slate-200 bg-white p-6 shadow-sm dark:border-white/10 dark:bg-navy-900">
   <div class="relative flex items-center gap-4">
@@ -61,7 +72,7 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
           </div>
         </div>
         <div>
-          <p class="label">Imagen del evento</p>
+          <p class="label">Imagen del evento <span class="font-normal text-slate-500 dark:text-slate-400">(opcional)</span></p>
           <div id="img-preview" class="relative mb-3 hidden overflow-hidden rounded-xl">
             <img alt="Vista previa de la imagen" class="h-40 w-full object-cover" />
             <button type="button" id="quitar-img" class="absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-white text-slate-700 shadow hover:text-rose-600" aria-label="Quitar imagen"><Icon name="x" class="w-4 h-4" /></button>
@@ -70,6 +81,7 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
             <span class="text-navy-600 dark:text-slate-300"><Icon name="upload" class="w-7 h-7" /></span>
             <span class="text-sm font-bold text-navy-900 dark:text-white">Subir imagen</span>
             <span class="text-xs text-slate-500">JPG, PNG o WEBP (máx. 5 MB)</span>
+            <span class="text-xs text-slate-500">Si no subes una, se usa una portada con el color del tipo de evento.</span>
             <input id="imagen" name="imagen" type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" />
           </label>
           <p class="field-error" data-error="imagen"></p>
@@ -134,10 +146,12 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
             <p class="hint flex items-center gap-1"><Icon name="info" class="w-3.5 h-3.5" />Hasta esta fecha podrán registrarse los participantes.</p>
             <p class="field-error" data-error="cierre_inscripciones"></p>
           </div>
-          <div class="solo-admin">
+          <!-- [Evaluación heurística H4] Al crear, el estado lo deciden los botones «Guardar borrador» / «Publicar evento»:
+               el selector solo aparece al editar (antes elegir «Cancelado» no se reflejaba en la vista previa ni al guardar). -->
+          <div class:list={['solo-admin', { hidden: modo === 'crear' }]}>
             <label for="estado" class="label">Estado del evento</label>
             <select id="estado" name="estado" class="input">
-              {Object.entries(ESTADOS_EVENTO).map(([k, e]) => <option value={k}>{e.label}</option>)}
+              {Object.entries(ESTADOS_EVENTO).filter(([k]) => k !== 'cerrado').map(([k, e]) => <option value={k}>{e.label}</option>)}
             </select>
           </div>
         </div>
@@ -191,7 +205,7 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
     <div class="card overflow-hidden">
       <div class="flex items-center justify-between px-5 py-4">
         <h2 class="card-title"><Icon name="eye" class="w-5 h-5 text-navy-600 dark:text-slate-300" />Vista previa del evento</h2>
-        <span id="pv-estado" class="badge bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300">Borrador</span>
+        <span id="pv-estado" class="badge bg-slate-200 text-slate-700 dark:bg-white/10 dark:text-slate-300">Sin publicar</span>
       </div>
       <div class="px-5"><div id="pv-img" class="relative overflow-hidden rounded-xl"></div></div>
       <div class="p-5">
@@ -213,8 +227,10 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
     </div>
   </aside>
 
-  <!-- Barra de acciones -->
-  <div class="card sticky bottom-3 z-10 flex flex-wrap items-center justify-end gap-3 p-4 xl:col-span-2">
+  <!-- Barra de acciones
+       [Evaluación heurística H4] Antes era fija (sticky) y tapaba «Imagen del evento» y el nombre en pantallas bajas.
+       Ahora queda al final del formulario, en su lugar. -->
+  <div class="card flex flex-wrap items-center justify-end gap-3 p-4 xl:col-span-2">
     <p id="msg-form" class="mr-auto text-sm text-slate-500 dark:text-slate-400">Los campos con <span class="text-rose-500">*</span> son obligatorios.</p>
     {modo === 'crear' ? (
       <>
@@ -223,7 +239,7 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
       </>
     ) : (
       <>
-        <a href="/eventos" class="btn-outline !py-3">Cancelar</a>
+        <a href="/eventos" id="btn-cancelar" class="btn-outline !py-3">Cancelar</a>
         <button type="button" id="btn-eliminar" class="btn-outline !py-3 !text-rose-600 hover:!border-rose-400"><Icon name="trash" class="w-5 h-5" />Eliminar</button>
         <button type="submit" data-accion="guardar" class="btn-primary !px-8 !py-3 text-base"><Icon name="save" class="w-5 h-5" />Guardar cambios</button>
       </>
@@ -239,6 +255,7 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
   import { $, $$, esc, toast, confirmar, conCarga, qs, hoyISO, rangoFechas, hora, fecha, portada } from '../lib/ui';
   import { Validador, R, type Regla } from '../lib/validacion';
   import type { Evento } from '../lib/eventos';
+  import { t } from '../lib/i18n';
 
   const form = $<HTMLFormElement>('#form-evento');
   const modo = form.dataset.modo as 'crear' | 'editar';
@@ -255,9 +272,9 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
   const cierreValido: Regla = (v) => (v && f('fecha_inicio').value && v > f('fecha_inicio').value ? 'Debe ser antes o el mismo día del inicio del evento' : null);
 
   const v = new Validador(form, {
-    nombre: [R.requerido('Ingresa el nombre del evento'), R.min(3), R.max(100)],
+    nombre: [R.requerido('Ingresa el nombre del evento'), R.min(5, 'Usa un nombre que identifique la actividad (mínimo 5 caracteres)'), R.max(100), R.textoReal('Escribe un nombre que la comunidad entienda, por ejemplo «Copa Interbarrios de Vóley»')],
     tipo: [R.requerido('Selecciona el tipo de evento')],
-    descripcion: [R.requerido('Agrega una descripción'), R.min(10, 'La descripción debe tener al menos 10 caracteres'), R.max(500)],
+    descripcion: [R.requerido('Agrega una descripción'), R.min(20, 'Cuenta qué se hará, para quién y qué deben llevar (mínimo 20 caracteres)'), R.max(500), R.textoReal('La descripción parece de prueba: explica qué se hará y para quién'), R.distintoDe('nombre', 'La descripción no puede ser igual al nombre: explica qué se hará y para quién')],
     fecha_inicio: [R.requerido('Selecciona la fecha de inicio'), ...(modo === 'crear' ? [R.fechaNoPasada('La fecha no puede ser anterior a hoy')] : [])],
     fecha_fin: [R.requerido('Selecciona la fecha de fin'), finNoAntes],
     hora_inicio: [R.requerido('Indica la hora de inicio')],
@@ -333,7 +350,7 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
     if (modo === 'editar') {
       const e = ESTADOS_EVENTO[f('estado').value];
       $('#pv-estado').className = `badge ${e.cls}`;
-      $('#pv-estado').textContent = e.label;
+      $('#pv-estado').textContent = t(e.label);
     }
     actualizarPasos();
   }
@@ -360,6 +377,16 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
   form.addEventListener('input', () => { cambios = true; actualizarPreview(); });
   form.addEventListener('change', () => { cambios = true; actualizarPreview(); });
   window.addEventListener('beforeunload', (e) => { if (cambios) e.preventDefault(); });
+  // [Evaluación heurística H3] Si hay cambios sin guardar y se pulsa otro enlace (menú, migas, Cancelar), se pregunta antes de salir
+  document.addEventListener('click', async (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>('a[href]');
+    if (!a || !cambios || a.target === '_blank' || a.href.startsWith('javascript') || a.getAttribute('href')?.startsWith('#')) return;
+    e.preventDefault();
+    if (await confirmar({ titulo: t('¿Descartar los cambios?'), mensaje: t('Tienes cambios sin guardar en este evento. Si sales ahora, se perderán.'), boton: t('Salir sin guardar'), peligro: true })) {
+      cambios = false;
+      location.href = a.href;
+    }
+  }, true);
 
   // Cargar datos
   async function iniciar() {
@@ -386,6 +413,9 @@ const pasos = ['Información', 'Fecha y lugar', 'Participantes', 'Publicar'];
       imagenExistente = e.imagen;
       mostrarImagen(imagenUrl(e.imagen));
       document.title = `Editar: ${e.nombre}`;
+      $<HTMLAnchorElement>('#miga-detalle').href = `/eventos/detalle?id=${e.id}`;
+      $<HTMLAnchorElement>('#miga-detalle').textContent = e.nombre;
+      $<HTMLAnchorElement>('#btn-cancelar').href = `/eventos/detalle?id=${e.id}`;
       $('#cargando').classList.add('hidden');
       $('#envoltura-form').classList.remove('hidden');
     } catch (err) {

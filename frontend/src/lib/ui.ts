@@ -3,6 +3,7 @@ import { TIPOS, ESTADOS_EVENTO } from './config';
 import { feedback } from './feedback';
 import { t, t as tr } from './i18n';
 import { MOV } from './movimiento';
+import { MSJ_EN_COLA } from './microcopy';
 
 // ---------- Escapar HTML (todo texto de la BD pasa por aquí) ----------
 export const esc = (v: unknown) =>
@@ -46,6 +47,21 @@ export function hora(h?: string | null) {
   if (formatoHora() === '24') return `${dd(H)}:${dd(M)}`;
   return `${dd(((H + 11) % 12) + 1)}:${dd(M)} ${H >= 12 ? 'p. m.' : 'a. m.'}`;
 }
+/** Parte del día en palabras, para que «05:00» no se confunda con las 5 de la tarde */
+export function turno(h?: string | null) {
+  if (!h) return '';
+  const H = Number(h.split(':')[0]);
+  return tr(H < 6 ? 'madrugada' : H < 12 ? 'mañana' : H < 19 ? 'tarde' : 'noche');
+}
+/**
+ * [Evaluación heurística H6] Rango horario sin ambigüedad.
+ * 24 h: «17:00 – 19:00 h (tarde)» · 12 h: «05:00 p. m. – 07:00 p. m.»
+ */
+export function rangoHoras(a?: string | null, b?: string | null) {
+  if (formatoHora() === '12') return `${hora(a)} – ${hora(b)}`;
+  const ta = turno(a), tb = turno(b);
+  return `${hora(a)} – ${hora(b)} h (${ta === tb ? ta : `${ta} – ${tb}`})`;
+}
 export function fechaHora(s?: string | null) {
   if (!s) return '—';
   return `${fecha(s.slice(0, 10))} ${hora(s.slice(11, 16))}`;
@@ -55,13 +71,34 @@ export function moneda(n: number) {
   return new Intl.NumberFormat('es-PE', { style: 'currency', currency: 'PEN', minimumFractionDigits: 2 }).format(n);
 }
 
+/** Minúsculas y sin tildes: «Vóley» → «voley» (para buscar sin depender de la acentuación) */
+export const sinTildes = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 // ---------- Badges ----------
 export const badgeTipo = (tipo: string) => {
   const t = TIPOS[tipo] ?? TIPOS.deportivo;
   return `<span class="badge ${t.bg} ${t.text}">${icon(t.icon, 'w-3.5 h-3.5')}${tr(t.label)}</span>`;
 };
-export const badgeEstadoEvento = (estado: string) => {
-  const e = ESTADOS_EVENTO[estado] ?? ESTADOS_EVENTO.publicado;
+/**
+ * [Evaluación heurística H1 · severidad 3] Estado que la persona ve, calculado con las fechas de hoy.
+ * Antes una tarjeta podía decir «En inscripción» y a la vez «Inscripciones cerradas el 01/12/2026».
+ * Ahora una sola etiqueta resume si todavía puede inscribirse.
+ */
+export type EventoEstado = { estado: string; fecha_inicio: string; fecha_fin: string; cierre_inscripciones?: string | null; capacidad?: number; inscritos?: number | string; unidad_capacidad?: string };
+export function estadoEfectivo(e: EventoEstado): string {
+  if (e.estado === 'borrador' || e.estado === 'cancelado' || e.estado === 'finalizado') return e.estado;
+  const hoy = hoyISO();
+  if (e.fecha_fin.slice(0, 10) < hoy) return 'finalizado';
+  if (e.fecha_inicio.slice(0, 10) <= hoy) return 'en_curso';
+  if (e.estado === 'en_curso') return 'en_curso';
+  if (e.cierre_inscripciones && e.cierre_inscripciones.slice(0, 10) < hoy) return 'cerrado';
+  if (e.unidad_capacidad === 'personas' && e.capacidad && Number(e.inscritos ?? 0) >= e.capacidad) return 'cerrado';
+  return 'publicado';
+}
+/** Badge de estado. Si se pasa el evento completo, muestra el estado efectivo (con fechas). */
+export const badgeEstadoEvento = (estado: string, ev?: EventoEstado) => {
+  const clave = ev ? estadoEfectivo(ev) : estado;
+  const e = ESTADOS_EVENTO[clave] ?? ESTADOS_EVENTO.publicado;
   return `<span class="badge ${e.cls}">${tr(e.label)}</span>`;
 };
 export const badge = (label: string, cls: string, ic?: string) => `<span class="badge ${cls}">${ic ? icon(ic, 'w-3.5 h-3.5') : ''}${esc(label)}</span>`;
@@ -98,6 +135,8 @@ export function portada(tipo: string, cls = 'h-40') {
  * - Se traduce al idioma activo (español / quechua).
  */
 export function toast(mensaje: string, tipo: 'ok' | 'error' | 'info' | 'cancel' = 'ok', sonar = true) {
+  // PWA: un envío que quedó en la cola sin conexión no es un error; se muestra como aviso informativo
+  if (tipo === 'error' && (mensaje === MSJ_EN_COLA || mensaje === t(MSJ_EN_COLA))) tipo = 'info';
   // Retroalimentación multimodal sincronizada con el aviso visual
   if (sonar) { if (tipo === 'ok') feedback.exito(); else if (tipo === 'error') feedback.error(); else if (tipo === 'cancel') feedback.cancelacion(); }
   if (tipo === 'error') window.dispatchEvent(new CustomEvent('aviso-error'));
@@ -107,7 +146,9 @@ export function toast(mensaje: string, tipo: 'ok' | 'error' | 'info' | 'cancel' 
     cont.id = 'toasts';
     // popover = "capa superior" del navegador: la alerta queda por encima incluso de los modales abiertos
     cont.setAttribute('popover', 'manual');
-    cont.className = 'pointer-events-none fixed inset-x-0 top-3 bottom-auto z-[100] m-0 mx-auto flex w-[min(520px,calc(100vw-1.5rem))] flex-col gap-2 overflow-visible border-0 bg-transparent p-0';
+    // [Evaluación heurística H8] Antes el aviso salía en top-3 y tapaba idioma, tema y menú de la barra superior.
+    // Ahora aparece justo debajo de la barra (4.5rem), así los controles siguen visibles.
+    cont.className = 'pointer-events-none fixed inset-x-0 top-[4.75rem] bottom-auto z-[100] m-0 mx-auto flex w-[min(520px,calc(100vw-1.5rem))] flex-col gap-2 overflow-visible border-0 bg-transparent p-0';
     cont.setAttribute('aria-live', 'polite');
     document.body.append(cont);
   }
@@ -236,6 +277,25 @@ export async function conCarga<T>(btn: HTMLButtonElement | null, fn: () => Promi
     }
     btn.disabled = false; btn.innerHTML = html; btn.style.minWidth = '';
   }
+}
+
+/** Skeleton Screen de una tabla: filas grises animadas con la forma real de los datos mientras responde el backend */
+export function filasEsqueleto(filas: number, columnas: number) {
+  const celda = (c: number) => c === 1
+    ? '<td><div class="flex items-center gap-3"><div class="skeleton h-9 w-9 shrink-0 !rounded-full"></div><div class="flex-1 space-y-1.5"><div class="skeleton h-3 w-32"></div><div class="skeleton h-2.5 w-20"></div></div></div></td>'
+    : `<td><div class="skeleton h-3 ${['w-8', 'w-24', 'w-16', 'w-20', 'w-14'][c % 5]}"></div></td>`;
+  const fila = `<tr class="fila-esqueleto" aria-hidden="true">${Array.from({ length: columnas }, (_, c) => celda(c)).join('')}</tr>`;
+  return fila.repeat(filas);
+}
+
+/** Skeleton Screen de una lista de tarjetas */
+export function tarjetasEsqueleto(n: number, alto = 'h-28') {
+  return `<li class="card p-5" aria-hidden="true"><div class="flex gap-4"><div class="skeleton h-10 w-10 shrink-0 !rounded-full"></div><div class="flex-1 space-y-2"><div class="skeleton h-4 w-1/2"></div><div class="skeleton h-3 w-5/6"></div><div class="skeleton ${alto === 'h-28' ? 'h-3 w-2/3' : alto}"></div></div></div></li>`.repeat(n);
+}
+
+/** Marca una región como "cargando" para lectores de pantalla (aria-busy) mientras se muestran los esqueletos */
+export function ocupado(sel: string, si: boolean) {
+  document.querySelector(sel)?.setAttribute('aria-busy', String(si));
 }
 
 export function vacio(texto: string, ic = 'info') {
